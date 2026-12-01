@@ -6,6 +6,7 @@
 //   editor (2) = viewer + review/approve field entries, CRM, publish content
 //   admin  (3) = editor + CSV export and user management
 const queries = require('../db');
+const testAccounts = require('../testAccounts');
 
 const ROLE_RANK = { viewer: 1, editor: 2, admin: 3 };
 
@@ -46,8 +47,18 @@ function safeReturnPath(candidate) {
  * next click, not when their session runs out. Sets req.user and res.locals.currentUser.
  */
 async function requireLogin(req, res, next) {
-  const { userId, mfaPassed } = req.session || {};
-  if (userId && mfaPassed) {
+  const { userId, mfaPassed, testAccount } = req.session || {};
+  // Local test accounts (src/testAccounts.js) never touch the database. If test accounts
+  // have been switched off since sign-in, byId returns null and the session ends.
+  if (userId && mfaPassed && testAccount) {
+    const user = testAccounts.byId(userId);
+    if (user) {
+      req.user = user;
+      res.locals.currentUser = user;
+      return next();
+    }
+    await new Promise((resolve) => req.session.destroy(resolve));
+  } else if (userId && mfaPassed) {
     try {
       const [user] = await queries.run('app-session-user', [userId]);
       if (user) {

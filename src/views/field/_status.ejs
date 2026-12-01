@@ -1,26 +1,32 @@
 <%#
-  App bar + persistent sync status bar, on every field page. Filled and kept current by
-  field-queue.js (renderStatus): online/offline, how many entries are waiting, when the
-  last sync happened, and a "Sync now" button. The state is always in words; color only
-  repeats it (WCAG 1.4.1). The sign-in banner appears only when a sync got a 401.
+  App bar + sync status, on every field page. Filled and kept current by field-queue.js
+  (renderStatus): online/offline, how many entries are waiting, when the last sync was,
+  and a "Send now" button. The state is always in words; colour and shape only repeat it
+  (WCAG 1.4.1). The sign-in banner appears only when a sync got a 401.
+
+  Design overhaul 2026-12-01 (team notes, Field Design 3): sending is automatic, so the
+  status is a small pill fixed at the bottom right that stays in place while scrolling.
+  Its button only shows while something is waiting (field.css, data-state="waiting"),
+  so nobody thinks they have to sync by hand when they have signal.
+  Element ids are the hooks field-queue.js uses; keep them.
 %>
 <header class="app-bar">
   <div class="app-bar__inner">
     <a class="app-bar__brand" href="/field">SR&amp;C <span>Field</span></a>
     <a class="app-bar__link" href="/admin">Staff site</a>
   </div>
-  <div class="status-bar" id="status-bar" data-state="loading">
-    <div class="status-bar__inner">
-      <%# aria-live: screen readers hear "Offline", "3 waiting", "All entries sent" as they change. %>
-      <p class="status-bar__text" aria-live="polite">
-        <span class="status-bar__net"><span class="status-bar__dot" aria-hidden="true"></span><span id="net-text">Checking…</span></span>
-        <span id="queue-text">Loading entries…</span>
-        <span class="status-bar__last" id="last-sync"></span>
-      </p>
-      <button class="status-bar__sync" type="button" id="sync-now">Sync now</button>
-    </div>
-  </div>
 </header>
+
+<div class="status-bar" id="status-bar" data-state="loading">
+  <%# aria-live: screen readers hear "Offline", "3 waiting", "All entries sent" as they change. %>
+  <p class="status-bar__text" aria-live="polite">
+    <span class="status-bar__net"><span class="status-bar__dot" aria-hidden="true"></span><span id="net-text">Checking…</span></span>
+    <span class="status-bar__queue" id="queue-text">Loading entries…</span>
+    <span class="status-bar__last" id="last-sync"></span>
+  </p>
+  <button class="status-bar__sync" type="button" id="sync-now">Send now</button>
+</div>
+
 <p class="sync-result" id="sync-result" role="status"></p>
 <div class="login-needed" id="login-needed" role="alert" hidden>
   <p><strong>Your sign-in has expired.</strong> Your entries are safe on this phone. Sign in again to send them; nothing will be lost.</p>

@@ -1,7 +1,9 @@
 <%#
   Honeypot field for spam (see middleware/rateLimit.js honeypot()). Hidden with a CSS
   class, not inline style (CSP), removed from tab order and from screen readers so no
-  person fills it in by accident. Use: <%- include('../partials/honeypot') %>
+  person fills it in by accident. Use it inside a form with an EJS include of
+  '../partials/honeypot' (the include tag itself can't be written in this comment:
+  its closing percent-bracket would end the comment early).
 %>
 <div class="hp-field" aria-hidden="true">
   <label for="hp-website">Leave this field empty</label>

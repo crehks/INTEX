@@ -1,29 +1,28 @@
-/* Web font files. The brand colors and logo are final (tokens.css), but the brand fonts
-   are not chosen yet, so Literata stays for now. Loaded by the public/admin layout ONLY.
-   Kept out of tokens.css because the field app loads tokens.css and must never even
-   reference a web font (1 MB budget on slow 3G). When the real brand font arrives,
-   replace these rules and the files in /public/fonts (give new files new names: fonts
-   are cached for a year). */
+/* Brand web fonts (team design notes, 2026-12-01). Loaded by the public and staff
+   layouts only. The field app declares its own single Jakarta file in field.css, so it
+   never downloads Bricolage (see field.ejs and the field budget).
 
-/* Literata: open-source (SIL OFL) serif drawn for long reading on phone screens.
-   Self-hosted, Latin subset only; the public site's headings use it. Self-hosting keeps
-   the CSP at 'self' and sends no visitor data to a font CDN. One variable file covers
-   every weight (200-900). font-display: swap shows system text at once instead of
-   blank text on a slow connection. unicode-range means the browser downloads a file
-   only when the page uses characters from it. */
+   Both are free Google Fonts under the SIL Open Font License, downloaded once and
+   self-hosted from /fonts: no request to a font CDN, so the CSP stays at 'self' and no
+   visitor data leaves the site. Latin subset, one variable file each (every weight).
+   font-display: swap shows system text at once on a slow line instead of blank text.
+   Give replacement files NEW names: /fonts is cached for a year (app.js). */
+
 @font-face {
-  font-family: "Literata";
+  font-family: "Bricolage Grotesque";
   font-style: normal;
-  font-weight: 200 900;
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
   font-display: swap;
-  src: url("/fonts/literata-latin.woff2") format("woff2");
+  src: url("/fonts/bricolage-grotesque-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+
 @font-face {
-  font-family: "Literata";
+  font-family: "Plus Jakarta Sans";
   font-style: normal;
-  font-weight: 200 900;
+  font-weight: 400 800;
   font-display: swap;
-  src: url("/fonts/literata-latin-ext.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }

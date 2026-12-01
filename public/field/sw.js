@@ -15,7 +15,7 @@
 
 // Bump VERSION whenever a cached file changes: the new worker installs a fresh cache
 // and deletes the old one, so phones pick up the new app on their next online visit.
-const VERSION = '2026-12-01.1';
+const VERSION = '2026-12-01.2'; // .2: design overhaul (new field.css, brand font)
 const CACHE = `srca-field-${VERSION}`;
 
 // Static files: same for everyone, cached at install.
@@ -27,6 +27,7 @@ const STATIC = [
   '/favicon-32.png',
   '/css/tokens.css',
   '/css/field.css',
+  '/fonts/plus-jakarta-sans-latin.woff2', // the field app's one brand font (field.css)
   '/js/field-sync.js',
   '/js/field-queue.js',
   '/js/field-home.js',

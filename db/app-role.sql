@@ -47,6 +47,8 @@ GRANT SELECT ON crm_account, crm_status TO srca_web;       -- Q7, Q16
 GRANT SELECT ON email_message TO srca_web;       -- Q8
 GRANT SELECT ON ai_triage, ai_run TO srca_web;   -- Q13, Q14
 GRANT SELECT ON donor_update_figure TO srca_web; -- Q15
+-- Inquiry form lookups (design overhaul, 2026-12-01): dropdowns and checkboxes.
+GRANT SELECT ON country, support_type, giving_range TO srca_web; -- app-countries, app-support-types, app-giving-ranges
 
 -- app_user: column-level, never the whole table.
 --   user_id, display_name  - Q7, Q10, Q16 join for a display name
@@ -55,7 +57,8 @@ GRANT SELECT ON donor_update_figure TO srca_web; -- Q15
 -- mfa_secret_enc stays unreadable until the TOTP step (Thursday) needs it, and the app
 -- still cannot UPDATE app_user at all: passwords are set by scripts/set-dev-passwords.js
 -- running as the schema owner, not by the web app.
-GRANT SELECT (user_id, display_name, email, password_hash, role, is_active, mfa_enabled_at) ON app_user TO srca_web;
+--   public_title, show_on_contact_page - app-contact-people (named contacts on /contact)
+GRANT SELECT (user_id, display_name, email, password_hash, role, is_active, mfa_enabled_at, public_title, show_on_contact_page) ON app_user TO srca_web;
 
 -- Writes
 -- Q6: INSERT ... ON CONFLICT DO UPDATE ... RETURNING needs INSERT, UPDATE, and SELECT
@@ -67,6 +70,10 @@ GRANT SELECT, INSERT, UPDATE ON field_entry TO srca_web;
 GRANT SELECT, UPDATE ON consent TO srca_web;
 -- Field sync: consent rows for people in a story. Never deleted (withdrawal is Q12, an UPDATE).
 GRANT INSERT ON consent TO srca_web;
+-- Inquiry form (POST /contact, routes/public.js): a new CRM account for a first-time
+-- sender, then the inquiry and its focus-area and support-type rows. INSERT only;
+-- SELECT on inquiry is already granted above (Q7, Q8) and is needed for RETURNING.
+GRANT INSERT ON crm_account, inquiry, inquiry_focus_area, inquiry_support_type TO srca_web;
 -- Q11, Q16: append-only audit trail. INSERT only: no SELECT, UPDATE or DELETE.
 GRANT INSERT ON audit_log TO srca_web;
 
@@ -74,5 +81,7 @@ GRANT INSERT ON audit_log TO srca_web;
 -- (field_entry ids are client-generated UUIDs, so it needs no sequence.)
 GRANT USAGE ON SEQUENCE contact_contact_id_seq TO srca_web;     -- Q6
 GRANT USAGE ON SEQUENCE audit_log_audit_id_seq TO srca_web;     -- Q11, Q16
+GRANT USAGE ON SEQUENCE crm_account_account_id_seq TO srca_web; -- app-account-insert
+GRANT USAGE ON SEQUENCE inquiry_inquiry_id_seq TO srca_web;     -- app-inquiry-insert
 
 -- No DELETE anywhere: no current query deletes a row.

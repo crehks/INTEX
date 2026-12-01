@@ -1,0 +1,14 @@
+<%#
+  After a saved inquiry (post/redirect/get from POST /contact). Names the person who will
+  reply, so the promise on the form ("a named member of the team") is kept.
+%>
+<section class="band band--foam thanks" aria-labelledby="thanks-title">
+  <div class="wrap thanks__inner">
+    <h1 id="thanks-title">Thank you, <%= thanks.name.split(' ')[0] %>. Your message is with us.</h1>
+    <p class="page-hero__lead"><%= thanks.owner || 'A member of the SR&C team' %> will reply to you by email within five business days.</p>
+    <div class="thanks__actions">
+      <a class="button" href="/#our-work">See SR&amp;C's work</a>
+      <a class="button button--quiet" href="/">Back to the home page</a>
+    </div>
+  </div>
+</section>

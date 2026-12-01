@@ -1,43 +1,74 @@
 <%#
-  Staff sign-in. Plain HTML form, no JavaScript. One generic error for every failure
-  (routes/admin.js). Labels sit above the fields so they stay visible while typing, and
-  autocomplete hints let password managers fill both fields (WCAG 2.2 3.3.8, accessible
-  authentication: no puzzle, pasting and managers both work).
+  Sign-in for ALL staff: office staff land on the dashboard, field staff on the field app,
+  chosen by the role on their account (routes/admin.js homeFor), so nobody has to pick.
+  Works on a phone (one column, the brand panel shrinks to a strip) and on a desktop
+  (split screen). Plain HTML form, no JavaScript. One generic error for every failure.
+  Labels sit above the fields, and autocomplete hints let password managers fill both
+  fields (WCAG 2.2 3.3.8, accessible authentication: no puzzle; pasting works).
 %>
-<div class="wrap sign-in">
-  <h1>Staff sign in</h1>
-  <p class="sign-in__intro">For SR&amp;C staff. Field staff use the same account to open the field app.</p>
+<div class="sign-in">
+  <section class="sign-in__brand" aria-label="Solomon Rise &amp; Care">
+    <a class="sign-in__home" href="/">
+      <img class="sign-in__logo" src="/img/logo-mark.png" alt="" width="128" height="128">
+      <span>Solomon Rise &amp; Care</span>
+    </a>
+    <p class="sign-in__motto">Rising together, caring forever.</p>
+    <ul class="sign-in__where">
+      <li><strong>Office staff</strong> go to the dashboard: review queue, inquiries and the public site.</li>
+      <li><strong>Field staff</strong> go straight to the field app to record entries.</li>
+    </ul>
+  </section>
 
-  <% if (notice) { %>
-    <%# role="status": announced politely, it is good news, not an alert. %>
-    <p class="form-message form-message--ok" role="status"><%= notice %></p>
-  <% } %>
-  <% if (error) { %>
-    <%# role="alert" so screen readers announce the failure as soon as the page loads. %>
-    <p class="form-message form-message--error" id="sign-in-error" role="alert"><%= error %></p>
-  <% } %>
+  <section class="sign-in__panel" aria-labelledby="sign-in-title">
+    <div class="sign-in__box">
+      <h1 id="sign-in-title">Sign in</h1>
+      <p class="sign-in__intro">One account for the staff site and the field app.</p>
 
-  <form class="sign-in__form" method="post" action="/admin/login" novalidate>
-    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-    <input type="hidden" name="next" value="<%= next %>">
+      <% if (notice) { %>
+        <%# role="status": announced politely, it is good news, not an alert. %>
+        <p class="form-message form-message--ok" role="status"><%= notice %></p>
+      <% } %>
+      <% if (error) { %>
+        <%# role="alert" so screen readers announce the failure as soon as the page loads. %>
+        <p class="form-message form-message--error" id="sign-in-error" role="alert"><%= error %></p>
+      <% } %>
 
-    <div class="field">
-      <label class="field__label" for="email">Email</label>
-      <input class="field__input" id="email" name="email" type="email" value="<%= email %>"
-             autocomplete="username" autocapitalize="none" spellcheck="false" required
-             <%- error ? 'aria-invalid="true" aria-describedby="sign-in-error"' : '' %>
-             <%- error || !email ? 'autofocus' : '' %>>
+      <form class="form sign-in__form" method="post" action="/admin/login" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <input type="hidden" name="next" value="<%= next %>">
+
+        <div class="field">
+          <label class="field__label" for="email">Email</label>
+          <input class="field__input" id="email" name="email" type="email" value="<%= email %>"
+                 autocomplete="username" autocapitalize="none" spellcheck="false" required
+                 <%- error ? 'aria-invalid="true" aria-describedby="sign-in-error"' : '' %>
+                 <%- error || !email ? 'autofocus' : '' %>>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="password">Password</label>
+          <input class="field__input" id="password" name="password" type="password"
+                 autocomplete="current-password" required
+                 <%- error ? 'aria-invalid="true" aria-describedby="sign-in-error"' : '' %>>
+        </div>
+
+        <button class="button button--large sign-in__submit" type="submit">Sign in</button>
+      </form>
+
+      <p class="sign-in__help">Forgot your password or locked out? Ask an SR&amp;C admin to reset it.</p>
+
+      <% if (typeof testLogins !== 'undefined' && testLogins.length) { %>
+        <%# Shown only while local test accounts are on (never in production, src/testAccounts.js).
+            The password is never printed: it is TEST_LOGIN_PASSWORD in your own .env. %>
+        <div class="test-logins" role="note">
+          <p class="test-logins__title">Test accounts are on (this computer only)</p>
+          <p>They work without the database. Use the password from <code>TEST_LOGIN_PASSWORD</code> in your <code>.env</code>.</p>
+          <ul>
+            <% testLogins.forEach((t) => { %><li><code><%= t.email %></code> <span><%= t.display_name %></span></li><% }) %>
+          </ul>
+        </div>
+      <% } %>
+      <p class="sign-in__back"><a href="/">Back to the public site</a></p>
     </div>
-
-    <div class="field">
-      <label class="field__label" for="password">Password</label>
-      <input class="field__input" id="password" name="password" type="password"
-             autocomplete="current-password" required
-             <%- error ? 'aria-invalid="true" aria-describedby="sign-in-error"' : '' %>>
-    </div>
-
-    <button class="button sign-in__submit" type="submit">Sign in</button>
-  </form>
-
-  <p class="sign-in__help">Forgot your password or locked out? Ask an SR&amp;C admin to reset it.</p>
+  </section>
 </div>

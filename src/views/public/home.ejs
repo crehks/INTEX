@@ -1,94 +1,244 @@
 <%#
-  Home. Figures come only from Q1 (approved field entries + client baseline). Copy
-  marked "placeholder" waits for the client's own content and photos.
+  Home: one long scroll (team design notes). The reading order follows what a first-time
+  donor or partner asks, in turn: who are you and is this real (hero + photo), what has
+  it achieved (results), how does it work, what exactly do you do (focus areas), show me
+  (photo groups), who is behind it (about), where does my money go, how do I help.
+
+  Sections alternate full-width blocks of the sea palette (mist, kelp, foam, teal,
+  lagoon) so the page never reads as black and white (team note). Text never sits on a
+  photo; where a caption touches a photo it is on a solid colour block (team note).
+
+  Data: headline figures from Q1, focus areas and programs from the database
+  (routes/public.js); longer copy and photos from src/content.js (client material).
 %>
+
+<%# ---------------- Hero ---------------- %>
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero__grid">
-    <div>
-      <h1 id="hero-title">Uplifting families across the Solomon Islands</h1>
-      <p class="hero__lead">Solomon Rise &amp; Care bridges the gap between need and opportunity, with dignity, faith and self-reliance. A local team in Honiara runs every program.</p>
+    <div class="hero__text">
+      <p class="hero__motto"><%= org.motto %></p>
+      <h1 id="hero-title">Bridging the gap between need and opportunity</h1>
+      <p class="hero__lead">Solomon Rise &amp; Care helps families in the Solomon Islands live with dignity, faith and self-reliance: children in school, clean water at home, and steady local jobs.</p>
       <div class="hero__actions">
-        <a class="button" href="/our-work">See our work</a>
-        <a class="button button--quiet" href="/get-involved">Get involved</a>
+        <a class="button button--large" href="/get-involved">Get involved</a>
+        <a class="button button--quiet button--large" href="#our-work">See our work</a>
       </div>
     </div>
-
-    <%# The results ledger. Three states (error, empty, data) so a DB outage never shows a fake 0. %>
-    <section class="ledger" aria-labelledby="results-title">
-      <h2 id="results-title">What the records show</h2>
-      <% if (resultsError) { %>
-        <%# role="status" announces the problem politely to screen readers. %>
-        <p class="ledger__empty" role="status">Results can't be loaded right now. Please try again shortly.</p>
-      <% } else if (results.length === 0) { %>
-        <p class="ledger__empty">No approved results yet. Figures appear here once SR&amp;C staff approve field records.</p>
-      <% } else { %>
-        <%# Source and date shown on purpose: donors should see where every figure comes from. %>
-        <p class="ledger__source">Counted from approved field records and SR&amp;C program data, as of <time datetime="<%= asOfIso %>"><%= asOf %></time>.</p>
-        <%# A description list keeps each label paired with its number for screen readers. %>
-        <dl class="ledger__rows">
-          <% results.forEach((r) => { %>
-            <div class="ledger__row">
-              <dt><%= r.label %></dt>
-              <dd><%= r.value %></dd>
-            </div>
-          <% }) %>
-        </dl>
-      <% } %>
-    </section>
+    <figure class="hero__figure">
+      <%- include('../partials/photo', { p: photos.communityBeach, sizes: '(min-width: 64rem) 50vw, 100vw', cls: 'hero__photo', eager: true }) %>
+      <figcaption class="hero__caption">Founders Corey and Janis Lindley with families SR&amp;C serves.</figcaption>
+    </figure>
   </div>
 </section>
 
-<%# Reserved photo slot (fixed aspect ratio in site.css, so the real photo won't shift the layout). %>
-<div class="wrap">
-  <figure class="photo-placeholder" role="img" aria-label="Photo placeholder. A consented photo from an SR&amp;C project will go here.">
-    <figcaption>
-      <strong>Photo placeholder</strong>
-      A consented photo from an SR&amp;C project goes here once the client supplies it.
-    </figcaption>
-  </figure>
-</div>
-
-<section class="section" aria-labelledby="focus-title">
+<%# ---------------- Results (Q1) ---------------- %>
+<section class="band band--kelp results" aria-labelledby="results-title">
   <div class="wrap">
-    <div class="section__head">
-      <h2 id="focus-title">Three focus areas</h2>
-      <p>Each one starts with a need that local leaders have seen in a family's home.</p>
+    <div class="results__head">
+      <h2 id="results-title">What the records show</h2>
+      <% if (!resultsError && results.length) { %>
+        <%# Source and date on purpose: donors should see where every figure comes from. %>
+        <p class="results__source">Counted from approved field records and SR&amp;C program data, as of <time datetime="<%= asOfIso %>"><%= asOf %></time>.</p>
+      <% } %>
     </div>
-    <%# focusAreas comes from app-focus-areas.sql; an empty list means the query failed or the table is empty. %>
-    <% if (focusAreas.length) { %>
-      <ul class="focus-list">
-        <% focusAreas.forEach((area) => { %>
-          <li class="focus-area">
-            <h3><%= area.name %></h3>
-            <p><%= area.summary %></p>
-            <%# href is /our-work/<slug> once that route is built (OUR_WORK_DETAIL_BUILT in routes/public.js). %>
-            <a class="focus-area__link" href="<%= area.href %>">More about <%= area.name.toLowerCase() %></a>
-          </li>
-        <% }) %>
-      </ul>
+    <%# Three states (error, empty, data) so a database outage never shows a fake 0. %>
+    <% if (resultsError) { %>
+      <p class="results__empty" role="status">Results can't be loaded right now. Please try again shortly.</p>
+    <% } else if (results.length === 0) { %>
+      <p class="results__empty">No approved results yet. Figures appear here once SR&amp;C staff approve field records.</p>
     <% } else { %>
-      <p>Focus areas can't be loaded right now.</p>
+      <%# A description list keeps each label paired with its number for screen readers. %>
+      <dl class="results__list">
+        <% results.forEach((r) => { %>
+          <div class="results__item">
+            <dt><%= r.label %></dt>
+            <dd><%= r.value %></dd>
+          </div>
+        <% }) %>
+      </dl>
     <% } %>
   </div>
 </section>
 
-<section class="section" aria-labelledby="how-title">
+<%# ---------------- How it works ---------------- %>
+<section class="band band--mist" aria-labelledby="how-title">
   <div class="wrap">
-    <h2 id="how-title" class="section__head">How SR&amp;C works</h2>
-    <ul class="facts">
-      <li>Needs are identified locally, by community and Church leaders who know each family.</li>
-      <li>Local SR&amp;C crews build the water stations and repair homes, so the work itself creates jobs.</li>
-      <li>"A job first, then a business": a lesson from more than 600 microloans, most of which did not last.</li>
+    <h2 id="how-title" class="section-title">How SR&amp;C works</h2>
+    <ul class="pillars-3">
+      <% org.howItWorks.forEach((step) => { %>
+        <li class="pillars-3__item">
+          <h3><%= step.title %></h3>
+          <p><%= step.text %></p>
+        </li>
+      <% }) %>
     </ul>
-    <p class="placeholder-copy"><strong>Placeholder:</strong> SR&amp;C's story in its own words will replace this section when the client's website content arrives.</p>
   </div>
 </section>
 
-<%# Closing call to action leads to the inquiry form. No donate button: donations are out of scope (client). %>
-<section class="closing" aria-labelledby="closing-title">
+<%# ---------------- Our work: three expandable focus areas ---------------- %>
+<section class="band band--foam" id="our-work" aria-labelledby="work-title" tabindex="-1">
   <div class="wrap">
-    <h2 id="closing-title">Want to work with SR&amp;C?</h2>
-    <p>Tell us how you would like to help. A member of our team will reply within five business days.</p>
-    <a class="button button--inverse" href="/get-involved">Start an inquiry</a>
+    <div class="section-head">
+      <h2 id="work-title" class="section-title">Our work</h2>
+      <p>Three focus areas. Each one starts with a need that local leaders have seen in a family's home. Open one to read more.</p>
+    </div>
+
+    <% if (!focusAreas.length) { %>
+      <p>Focus areas can't be loaded right now.</p>
+    <% } %>
+    <div class="areas">
+      <% focusAreas.forEach((area) => { %>
+        <%# <details> is plain HTML: it opens and closes with no script, and keyboards and screen readers support it. %>
+        <details class="area" id="<%= area.slug %>">
+          <summary class="area__summary">
+            <%- include('../partials/photo', { p: area.cover, sizes: '(min-width: 48rem) 14rem, 30vw', cls: 'area__thumb' }) %>
+            <span class="area__heading">
+              <span class="area__name"><%= area.name %></span>
+              <span class="area__blurb"><%= area.blurb %></span>
+            </span>
+            <% if (area.figure) { %>
+              <span class="area__figure"><strong><%= area.figure.value %></strong> <%= area.figure.label.toLowerCase() %></span>
+            <% } %>
+            <span class="area__toggle" aria-hidden="true"></span>
+          </summary>
+
+          <div class="area__body">
+            <div class="area__text">
+              <% area.body.forEach((para) => { %><p><%= para %></p><% }) %>
+              <% if (area.programs.length) { %>
+                <h3 class="area__sub">What it includes</h3>
+                <ul class="area__programs">
+                  <% area.programs.forEach((pr) => { %>
+                    <li><strong><%= pr.name %></strong><% if (pr.description) { %><span><%= pr.description %></span><% } %><% if (pr.status === 'planned') { %><span class="tag">Planned</span><% } %></li>
+                  <% }) %>
+                </ul>
+              <% } %>
+              <% if (area.figures.length) { %>
+                <dl class="area__figures">
+                  <% area.figures.forEach((f) => { %><div><dt><%= f.label %></dt><dd><%= f.value %></dd></div><% }) %>
+                </dl>
+              <% } %>
+              <div class="area__actions">
+                <a class="button" href="/contact?type=<%= area.ask.type %>#inquiry"><%= area.ask.label %></a>
+                <a class="text-link" href="/get-involved">Other ways to help</a>
+              </div>
+            </div>
+
+            <% if (area.beforeAfter) { %>
+              <div class="before-after">
+                <figure><%- include('../partials/photo', { p: area.beforeAfter.before, sizes: '(min-width: 48rem) 25vw, 50vw' }) %><figcaption>Before</figcaption></figure>
+                <figure><%- include('../partials/photo', { p: area.beforeAfter.after, sizes: '(min-width: 48rem) 25vw, 50vw' }) %><figcaption>After, repaired by an SR&amp;C crew</figcaption></figure>
+              </div>
+            <% } %>
+            <ul class="gallery" aria-label="Photos: <%= area.name %>">
+              <% area.gallery.forEach((p) => { %>
+                <li><%- include('../partials/photo', { p, sizes: '(min-width: 64rem) 22vw, (min-width: 48rem) 33vw, 50vw' }) %></li>
+              <% }) %>
+            </ul>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<%# ---------------- See the work: photo groups ---------------- %>
+<section class="band band--mist" aria-labelledby="photos-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="photos-title" class="section-title">See the work</h2>
+      <p>Photos from SR&amp;C projects. Choose a group to see more of it.</p>
+    </div>
+    <ul class="groups">
+      <% photoGroups.forEach((g) => { %>
+        <li class="group">
+          <a class="group__link" href="#<%= g.target %>">
+            <%- include('../partials/photo', { p: g.cover, sizes: '(min-width: 64rem) 22vw, (min-width: 40rem) 45vw, 100vw', cls: 'group__photo' }) %>
+            <span class="group__label"><span class="group__title"><%= g.title %></span><span class="group__count"><%= g.count %> photos</span></span>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+
+<%# ---------------- About ---------------- %>
+<section class="band band--paper about" id="about" aria-labelledby="about-title" tabindex="-1">
+  <div class="wrap">
+    <div class="about__intro">
+      <figure class="about__figure">
+        <%- include('../partials/photo', { p: photos.foundersTank, sizes: '(min-width: 64rem) 30vw, 100vw', cls: 'about__photo' }) %>
+        <figcaption class="about__caption"><%= org.founders.names %>, founders</figcaption>
+      </figure>
+      <div class="about__text">
+        <h2 id="about-title" class="section-title">About SR&amp;C</h2>
+        <p class="about__vision"><%= org.vision %></p>
+        <% org.founders.text.forEach((para) => { %><p><%= para %></p><% }) %>
+        <p class="about__legal"><%= org.legal %></p>
+      </div>
+    </div>
+
+    <h3 class="about__sub">What guides us</h3>
+    <ul class="values">
+      <% org.values.forEach((v) => { %>
+        <li class="values__item"><strong><%= v.name %></strong> <%= v.text %></li>
+      <% }) %>
+    </ul>
+
+    <div class="about__team">
+      <figure class="about__team-photo">
+        <%- include('../partials/photo', { p: photos.officeTeam, sizes: '(min-width: 64rem) 45vw, 100vw' }) %>
+        <figcaption>The SR&amp;C office team in Honiara</figcaption>
+      </figure>
+      <div>
+        <h3 class="about__sub">Partners</h3>
+        <ul class="partners">
+          <% org.partners.forEach((p) => { %>
+            <li><strong><%= p.name %></strong><span><%= p.role %></span></li>
+          <% }) %>
+        </ul>
+        <p class="about__beneficiaries">SR&amp;C serves members of The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, and others in the wider community when Church leaders direct.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<%# ---------------- Accountability ---------------- %>
+<section class="band band--teal" id="accountability" aria-labelledby="money-title" tabindex="-1">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="money-title" class="section-title">Where the money goes</h2>
+      <p>Funding comes mainly from the Lindley family, with other donors and possible Church grants. SR&amp;C is a nonprofit: every resource goes to humanitarian and educational support.</p>
+    </div>
+    <ul class="pillars-3 pillars-3--inverse">
+      <% org.oversight.forEach((o) => { %>
+        <li class="pillars-3__item"><h3><%= o.title %></h3><p><%= o.text %></p></li>
+      <% }) %>
+    </ul>
+    <div class="money__docs">
+      <p>Annual reports and governance documents will be published here after SR&amp;C's first full year. Until then, ask us for the latest monthly report.</p>
+      <a class="button button--inverse" href="/contact?type=funder#inquiry">Ask for a report</a>
+    </div>
+  </div>
+</section>
+
+<%# ---------------- Get involved ---------------- %>
+<section class="band band--lagoon involve" aria-labelledby="involve-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="involve-title" class="section-title">Work with SR&amp;C</h2>
+      <p>Pick the path that fits you. Each one ends with a short form, and a named member of our team replies within five business days.</p>
+    </div>
+    <ul class="paths">
+      <% paths.forEach((path) => { %>
+        <li class="path">
+          <h3 class="path__title"><%= path.title %></h3>
+          <p class="path__lead"><%= path.lead %></p>
+          <ul class="path__points"><% path.points.forEach((pt) => { %><li><%= pt %></li><% }) %></ul>
+          <a class="button button--dark" href="/contact?type=<%= path.type %>#inquiry"><%= path.action %></a>
+        </li>
+      <% }) %>
+    </ul>
+    <p class="involve__more"><a class="text-link" href="/get-involved">See every path, including the university project board</a></p>
   </div>
 </section>

@@ -34,8 +34,22 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+// Test sign-in that needs no database (Cameron, 2026-12-01: for testing before the
+// database is up). LOCAL ONLY: ignored whenever NODE_ENV is production, so it can never
+// become a back door on the AWS site. The shared password lives only in each person's
+// .env (TEST_LOGIN_PASSWORD, 12+ characters), never in git. Blank = switched off.
+const testLoginPassword = (env.TEST_LOGIN_PASSWORD || '').trim();
+if (testLoginPassword && env.NODE_ENV === 'production') {
+  console.warn('[config] TEST_LOGIN_PASSWORD is set but ignored: test accounts never work in production.');
+}
+if (testLoginPassword && testLoginPassword.length < 12 && env.NODE_ENV !== 'production') {
+  console.warn('[config] TEST_LOGIN_PASSWORD is shorter than 12 characters, so test accounts stay off.');
+}
+const testLoginEnabled = env.NODE_ENV !== 'production' && testLoginPassword.length >= 12;
+
 module.exports = {
   env: env.NODE_ENV,
+  testLogin: { enabled: testLoginEnabled, password: testLoginEnabled ? testLoginPassword : null },
   isProduction: env.NODE_ENV === 'production',
   port: Number(env.PORT) || 3000,
   sessionSecret: env.SESSION_SECRET,

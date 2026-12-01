@@ -12,6 +12,7 @@
 const express = require('express');
 const queries = require('../db');
 const { requireLogin, requireRole } = require('../middleware/auth');
+const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
 const { METRICS_BY_TYPE, METRIC_REQUIRED, WHOLE_NUMBER_UNITS, validateEntry } = require('../fieldEntry');
 
 const router = express.Router();
@@ -65,7 +66,14 @@ router.get('/field/new', async (req, res, next) => {
     shellHeaders(res);
     res.render('field/new', { layout: 'layouts/field', title: 'Record an entry', ...lookups, rules });
   } catch (err) {
-    next(err);
+    if (!isDbDown(err)) return next(err);
+    // No database: show the form's shell with a note. Status 503 on purpose: the service
+    // worker only keeps 200 pages, so this empty version is never saved for offline use.
+    res.status(503).render('field/new', {
+      layout: 'layouts/field', title: 'Record an entry', projects: [], entryTypes: [], metricTypes: [],
+      rules: { metricsByType: {}, metricRequired: [], storyTypeId: null, wholeNumberMetrics: [] },
+      dbDown: DB_DOWN_MESSAGE,
+    });
   }
 });
 
@@ -107,6 +115,9 @@ function reply(res, code, body) {
  * Body: one entry as JSON, max 32 KB (photos never come through here).
  */
 router.post('/field/api/sync', express.json({ limit: '32kb' }), async (req, res) => {
+  // Local test accounts have no app_user row, so their entries can't be recorded_by
+  // anyone. 503 makes the phone keep the entry ("Waiting to send") instead of losing it.
+  if (req.user.isTest) return reply(res, 503, { status: 'test_account', message: 'Test accounts cannot send entries. Entries stay on this phone.' });
   try {
     const lookups = await loadLookups();
     const { errors, entry } = validateEntry(req.body, lookups);

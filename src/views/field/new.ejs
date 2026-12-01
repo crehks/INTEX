@@ -18,6 +18,10 @@
     <h1 id="form-title">Record an entry</h1>
     <p class="app-lede">Fields marked "required" must be filled in. A reviewer checks every entry before it is public.</p>
 
+    <% if (typeof dbDown !== 'undefined' && dbDown) { %>
+      <%# No database (local testing): projects and entry types come from it, so the form can't be filled in yet. %>
+      <p class="form-banner form-banner--error" role="status"><%= dbDown %></p>
+    <% } %>
     <noscript><p class="form-banner form-banner--error">This form needs JavaScript turned on, to read the GPS and send the entry.</p></noscript>
 
     <%# Filled by the script after a failed submit; focus moves here so screen readers hear it. %>

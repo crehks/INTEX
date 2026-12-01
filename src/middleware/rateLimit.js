@@ -35,11 +35,12 @@ const loginLimiter = rateLimit({
   handler(req, res) {
     res.status(429).render('admin/login', {
       layout: 'layouts/admin',
-      title: 'Staff sign in',
+      title: 'Sign in',
       email: '',
-      next: '/admin',
+      next: '',
       error: 'Too many sign-in attempts from this connection. Wait 15 minutes, then try again.',
       notice: null,
+      testLogins: [], // the sign-in view expects this list (src/testAccounts.js); none shown while locked out
     });
   },
 });

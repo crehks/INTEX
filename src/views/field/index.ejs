@@ -1,56 +1,58 @@
 <%#
   Field app home. This HTML holds no personal data (the service worker keeps a copy so
-  it opens with no signal); field-home.js fills the lists:
-   - "On this phone": the IndexedDB queue, with a state badge per entry
-     (Saved on phone / Sending / Sent / Will retry / Needs a fix) and Edit.
-   - "Review status": the server's answer when online (pending / approved / returned
-     with the reviewer's note), from GET /field/api/my-entries.
+  it opens with no signal); field-home.js fills the lists.
+
+  Design overhaul 2026-12-01 (team notes): the app is opened to record an entry, so
+  "Record an entry" is the first and biggest thing on the screen. Then the entries on
+  this phone (unsent ones first, so the worker sees at once what still needs signal),
+  then the entries that reached the office. Statuses a field worker needs are plain:
+  Sent / Waiting to send / Needs a fix. Whether the office has reviewed a sent entry is
+  office business, so it is not shown, except a returned entry, which needs a fix.
+  Element ids are the hooks field-home.js uses; keep them.
 %>
 <%- include('_status') %>
 
 <main id="main" class="app-main" tabindex="-1">
   <div class="app-main__inner">
-    <div class="app-main__primary">
-      <h1>My entries</h1>
-      <p class="app-lede">Entries save on this phone first, then send themselves when there is signal. A reviewer checks each one before it reaches the public site.</p>
+    <h1 class="visually-hidden">My field entries</h1>
 
-      <p id="saved-banner" class="form-banner form-banner--ok" role="status" tabindex="-1" hidden></p>
+    <p id="saved-banner" class="form-banner form-banner--ok" role="status" tabindex="-1" hidden></p>
 
-      <section aria-labelledby="phone-title" class="entry-section">
-        <h2 id="phone-title">On this phone</h2>
-        <p id="others-note" class="entry-section__note" hidden></p>
-        <div id="phone-empty" class="empty-state" hidden>
-          <h3>No entries on this phone</h3>
-          <p>Tap "Record an entry". It saves here even with no signal.</p>
-        </div>
-        <ul class="entry-list" id="phone-list" aria-label="Entries on this phone"></ul>
-      </section>
+    <a class="record" href="/field/new">
+      <span class="record__plus" aria-hidden="true"></span>
+      <span class="record__text">
+        <span class="record__title">Record an entry</span>
+        <span class="record__hint">Saves on this phone first, even with no signal.</span>
+      </span>
+    </a>
 
-      <section aria-labelledby="review-title" class="entry-section">
-        <h2 id="review-title">Review status</h2>
-        <p id="review-note" class="entry-section__note">Checking with the server…</p>
-        <ul class="entry-list" id="review-list" aria-label="Your 10 newest entries on the server"></ul>
-      </section>
-    </div>
+    <section aria-labelledby="phone-title" class="entry-section">
+      <h2 id="phone-title">On this phone</h2>
+      <p id="others-note" class="entry-section__note" hidden></p>
+      <div id="phone-empty" class="empty-state" hidden>
+        <p class="empty-state__title">Nothing saved on this phone yet</p>
+        <p>Your entries appear here as soon as you save them.</p>
+      </div>
+      <ul class="entry-list" id="phone-list" aria-label="Entries on this phone"></ul>
+    </section>
 
-    <aside class="app-panel" aria-labelledby="panel-title">
-      <h2 id="panel-title">How it works with no signal</h2>
+    <section aria-labelledby="review-title" class="entry-section">
+      <h2 id="review-title">Sent to the office</h2>
+      <p id="review-note" class="entry-section__note">Checking with the office…</p>
+      <ul class="entry-list" id="review-list" aria-label="Your 10 newest entries at the office"></ul>
+    </section>
+
+    <details class="how">
+      <summary>How sending works with no signal</summary>
       <ul>
         <li>Every entry is saved on the phone first.</li>
-        <li>It sends itself when signal returns, or tap "Sync now".</li>
+        <li>It sends itself when there is signal. You do not need to do anything.</li>
         <li>Sending twice never makes a duplicate.</li>
-        <li>An entry leaves "waiting" only when the server has it.</li>
+        <li>An entry shows "Sent" only when the office has it.</li>
       </ul>
-    </aside>
+    </details>
   </div>
 </main>
-
-<%# Pinned to the bottom of the screen (field.css) so the main action stays within thumb reach on a phone. %>
-<nav class="action-bar" aria-label="Field actions">
-  <div class="action-bar__inner">
-    <a class="action-bar__primary" href="/field/new">Record an entry</a>
-  </div>
-</nav>
 
 <script src="/js/field-sync.js" defer></script>
 <script src="/js/field-queue.js" defer></script>

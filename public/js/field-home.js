@@ -7,13 +7,16 @@
   const $ = (id) => document.getElementById(id);
 
   // Badge text per state: always words; field.css adds a matching shape/color.
+  // Design overhaul 2026-12-01 (team notes): a field worker needs three plain states,
+  // Sent / Waiting to send / Needs a fix. Office review status is not shown, except
+  // a returned entry, which needs a fix.
   function badge(rec) {
-    if (rec.status === 'saved') return { cls: 'saved', text: 'Saved on phone, waiting to send' };
+    if (rec.status === 'saved') return { cls: 'saved', text: 'Waiting to send' };
     if (rec.status === 'syncing') return { cls: 'syncing', text: 'Sending…' };
-    if (rec.status === 'synced') return { cls: 'synced', text: 'Sent, waiting for review' };
+    if (rec.status === 'synced') return { cls: 'synced', text: 'Sent' };
     if (rec.retryable) {
       const secs = Math.max(0, Math.round((rec.next_try_at - Date.now()) / 1000));
-      return { cls: 'retry', text: secs > 0 ? `Not sent yet, tries again in ${secs < 60 ? `${secs} s` : `${Math.round(secs / 60)} min`}` : 'Not sent yet, trying again soon' };
+      return { cls: 'retry', text: secs > 0 ? `Waiting to send, tries again in ${secs < 60 ? `${secs} s` : `${Math.round(secs / 60)} min`}` : 'Waiting to send, trying again soon' };
     }
     return { cls: 'fix', text: 'Needs a fix before it can send' };
   }
@@ -78,26 +81,27 @@
 
   // Server view: what reviewers decided. Live only; offline it says so instead of
   // showing a stale copy.
-  const reviewText = { pending: 'Waiting for review', approved: 'Approved', rejected: 'Returned' };
+  const reviewText = { pending: 'Sent', approved: 'Sent', rejected: 'Needs a fix' };
+  const reviewCls = { pending: 'synced', approved: 'synced', rejected: 'fix' };
   async function renderReview() {
     const note = $('review-note');
     const list = $('review-list');
-    if (!navigator.onLine) { note.textContent = 'Offline. Review status shows when you have signal.'; list.textContent = ''; return; }
+    if (!navigator.onLine) { note.textContent = 'Offline. This list shows when you have signal.'; list.textContent = ''; return; }
     try {
       const res = await fetch('/field/api/my-entries', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000) });
-      if (res.status === 401) { note.textContent = 'Sign in again to see review status.'; list.textContent = ''; return; }
+      if (res.status === 401) { note.textContent = 'Sign in again to see this list.'; list.textContent = ''; return; }
       const { entries } = await res.json();
       list.textContent = '';
-      note.textContent = entries.length ? 'Your 10 newest entries on the server.' : 'Nothing on the server yet.';
+      note.textContent = entries.length ? 'Your 10 newest entries that reached the office.' : 'Nothing has reached the office yet.';
       entries.forEach((e) => list.append(card({
         title: `${e.type}: ${e.project}`,
         meta: day(e.entry_date),
-        badgeCls: e.review_status,
+        badgeCls: reviewCls[e.review_status],
         badgeText: reviewText[e.review_status],
-        detail: e.review_status === 'rejected' && e.review_note ? `Reviewer's note: ${e.review_note}` : null,
+        detail: e.review_status === 'rejected' && e.review_note ? `What to fix: ${e.review_note}` : null,
       })));
     } catch (err) {
-      note.textContent = 'Could not reach the server. Review status shows when you have signal.';
+      note.textContent = 'Could not reach the office. This list shows when you have signal.';
     }
   }
 
@@ -109,7 +113,7 @@
       const rec = await window.srcaFieldQueue.getEntry(savedId);
       const banner = $('saved-banner');
       banner.textContent = rec && rec.status === 'synced'
-        ? 'Entry sent. It is waiting for review.'
+        ? 'Entry sent to the office.'
         : 'Entry saved on this phone. It will send itself when there is signal.';
       banner.hidden = false;
       banner.focus();

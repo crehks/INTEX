@@ -9,8 +9,9 @@
   <link rel="manifest" href="/field/manifest.webmanifest">
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <%#
-    Field budget: tokens + one small stylesheet + a 1 KB PNG favicon. System fonts only:
-    never fonts.css, site.css, nav.js, images or anything from another host.
+    Field budget: tokens + one small stylesheet + a 1 KB PNG favicon + ONE 27 KB brand
+    font file (Plus Jakarta Sans, declared in field.css; design overhaul 2026-12-01).
+    Never fonts.css, site.css, nav.js, images or anything from another host.
     Check with `npm run budget` (must stay under 1,000,000 bytes).
   %>
   <link rel="stylesheet" href="/css/tokens.css">

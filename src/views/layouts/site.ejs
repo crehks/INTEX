@@ -14,7 +14,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= pageTitle %></title>
   <meta name="description" content="<%= pageDescription %>">
-  <%# Open Graph: how a shared link looks on Facebook/WhatsApp, which supporters use. No og:image until real consented photos exist. %>
+  <%# Open Graph: how a shared link looks on Facebook/WhatsApp, which supporters use. Client-supplied photo, GPS stripped. %>
+  <meta property="og:image" content="/img/photos/community-beach-1600.jpg">
   <meta property="og:title" content="<%= pageTitle %>">
   <meta property="og:description" content="<%= pageDescription %>">
   <meta property="og:type" content="website">
@@ -23,7 +24,7 @@
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <%# Preload the heading font so the hero headline doesn't swap fonts after it paints. %>
-  <link rel="preload" href="/fonts/literata-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
   <%# Order matters: fonts, then tokens (variables), then site.css, which uses them. %>
   <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/tokens.css">

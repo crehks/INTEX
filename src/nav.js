@@ -1,15 +1,19 @@
 // One list of site pages for the header and footer. `built` controls whether a link is
 // shown: visitors should never be sent to a page that only says "coming soon".
-// When a teammate finishes a page, flip its flag to true and it appears everywhere.
-// The placeholder routes stay reachable by URL either way (routes/public.js).
+//
+// Design overhaul (2026-12-01): the team chose ONE long-scroll Home over many thin
+// pages, so Our work, About and Where the money goes are sections of Home (links with
+// a #fragment). The separate /about, /our-work, /businesses, /accountability and
+// /impact-map routes still exist as placeholders (routes/public.js) and stay hidden here.
+// "Get involved" is the only highlighted action (team note: the most prominent button
+// in the navigation bar). No donate button: donations are out of scope (client).
 module.exports = [
-  { href: '/about', label: 'About', built: false },
-  { href: '/our-work', label: 'Our work', built: false },
+  { href: '/#our-work', label: 'Our work', built: true, section: 'our-work' },
+  { href: '/#about', label: 'About', built: true, section: 'about' },
+  { href: '/#accountability', label: 'Where the money goes', built: true, section: 'accountability' },
+  { href: '/contact', label: 'Contact', built: true },
   { href: '/businesses', label: 'Businesses', built: false },
-  { href: '/accountability', label: 'Where the money goes', built: false },
   { href: '/impact-map', label: 'Impact map', built: false },
   { href: '/privacy', label: 'Privacy', built: false, footerOnly: true },
-  // The inquiry flow: /contact and /get-involved both lead to the inquiry form.
-  { href: '/contact', label: 'Contact', built: true },
   { href: '/get-involved', label: 'Get involved', built: true, isAction: true },
 ];

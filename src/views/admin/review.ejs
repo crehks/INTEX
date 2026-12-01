@@ -12,15 +12,20 @@
   const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
   const num = (v) => Number(v).toLocaleString('en', { maximumFractionDigits: 2 });
 %>
-<div class="wrap page review">
+<div class="staff-page review">
   <h1>Review queue</h1>
-  <p class="page__intro">Field entries waiting for a decision, oldest first. Approved entries count toward the public results; returned entries go back to the field worker with your note.</p>
+  <p class="staff-page__intro">Field entries waiting for a decision, oldest first. Approved entries count toward the public results; returned entries go back to the field worker with your note.</p>
 
   <% if (flash) { %>
     <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
   <% } %>
 
-  <% if (queue.length === 0) { %>
+  <% if (typeof dbDown !== 'undefined' && dbDown) { %>
+    <div class="notice" role="status">
+      <p class="notice__title">No data yet</p>
+      <p><%= dbDown %></p>
+    </div>
+  <% } else if (queue.length === 0) { %>
     <div class="notice" role="note">
       <p class="notice__title">Nothing to review</p>
       <p>Every field entry has a decision. New entries appear here as soon as a phone sends them.</p>

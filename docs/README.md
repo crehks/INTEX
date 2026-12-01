@@ -2,6 +2,10 @@
 
 Planned files, written in later steps: `admin-guide.md` (KR2: publish, approve, export without developer help), `runbook.md` (deploy, environment properties, backup and restore), `handoff.md`.
 
+## Signing in locally without a database
+
+Step-by-step for the three local-only test accounts (`test.admin`, `test.editor`, `test.field` `@srca.test`): `docs/localloginguide.md`.
+
 ## Checking application health
 
 | Endpoint | Checks | Use it for | Responses |

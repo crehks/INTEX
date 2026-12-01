@@ -13,6 +13,7 @@ const session = require('./middleware/session');
 const csrf = require('./middleware/csrf');
 const navItems = require('./nav');
 const adminNav = require('./adminNav');
+const { organization } = require('./content');
 const { hasRole } = require('./middleware/auth');
 
 const app = express();
@@ -83,6 +84,8 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
     }
     if (p.includes('/public/fonts/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     else if (p.includes('/public/field/')) res.setHeader('Cache-Control', 'public, max-age=86400');
+    // Client photos: a week. A changed photo gets a new file name (prepare-photos.py).
+    else if (p.includes('/public/img/photos/')) res.setHeader('Cache-Control', 'public, max-age=604800');
     else res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
   },
 }));
@@ -105,6 +108,7 @@ app.use((req, res, next) => {
   res.locals.currentPath = req.path;
   res.locals.title = undefined;
   res.locals.navItems = navItems;
+  res.locals.org = organization; // office address/phones for the footer (src/content.js)
   // Staff pages: requireLogin replaces this with the user it re-read from the database.
   res.locals.currentUser = null;
   res.locals.hasRole = hasRole;

@@ -1,0 +1,189 @@
+<%#
+  Contact (brief): named contact person(s) and the inquiry form. Fields follow the
+  brief's "Draft database fields: Inquiry form" table. Plain form POST with the CSRF
+  token, honeypot and rate limit (routes/public.js); errors come back next to each field
+  plus a summary at the top. /js/inquiry.js only hides fields that do not apply to the
+  chosen inquiry type; without it every field shows, labelled with who it is for.
+%>
+<%
+  const err = (name) => errors[name];
+  const invalid = (name) => (errors[name] ? `aria-invalid="true" aria-describedby="${name}-error"` : '');
+  const has = (listName, id) => (values[listName] || []).includes(id);
+  const errorCount = Object.keys(errors).length;
+  const office = org.office;
+%>
+<section class="page-hero band band--foam" aria-labelledby="contact-title">
+  <div class="wrap">
+    <h1 id="contact-title">Contact us</h1>
+    <p class="page-hero__lead">Tell us how you would like to help. A named member of the SR&amp;C team replies within five business days.</p>
+  </div>
+</section>
+
+<div class="band band--mist">
+  <div class="wrap contact">
+    <section class="contact__form" id="inquiry" aria-labelledby="form-title" tabindex="-1">
+      <h2 id="form-title" class="section-title section-title--sm">Send an inquiry</h2>
+
+      <% if (typeof dbDown !== 'undefined' && dbDown) { %>
+        <%# No database: the form's dropdowns come from it, so it is not shown; the office details on the right still work. %>
+        <div class="notice" role="status">
+          <p class="notice__title">The form is not available right now</p>
+          <p><%= dbDown %> Until then, email or call the SR&amp;C office.</p>
+        </div>
+      <% } else { %>
+      <% if (errorCount) { %>
+        <div class="error-summary" role="alert" tabindex="-1" id="error-summary">
+          <h3><%= errorCount === 1 ? 'One thing to fix' : `${errorCount} things to fix` %> before sending</h3>
+          <ul>
+            <% Object.entries(errors).forEach(([name, msg]) => { %><li><a href="#<%= name %>"><%= msg %></a></li><% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <form class="form" method="post" action="/contact" novalidate data-inquiry-form
+            data-org="<%= rules.org.join(' ') %>" data-giving="<%= rules.giving.join(' ') %>" data-university="<%= rules.university.join(' ') %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <input type="hidden" name="source_page" value="<%= values.source_page || '/contact' %>">
+        <%- include('../partials/honeypot') %>
+
+        <div class="field">
+          <label class="field__label" for="inquiry_type_id">I am contacting you as</label>
+          <select class="field__input" id="inquiry_type_id" name="inquiry_type_id" required <%- invalid('inquiry_type_id') %>>
+            <option value="">Choose one</option>
+            <% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>" data-code="<%= t.code %>" <%= String(values.inquiry_type_id) === String(t.inquiry_type_id) ? 'selected' : '' %>><%= t.label %></option><% }) %>
+          </select>
+          <% if (err('inquiry_type_id')) { %><p class="field__error" id="inquiry_type_id-error"><%= err('inquiry_type_id') %></p><% } %>
+        </div>
+
+        <div class="form__row">
+          <div class="field">
+            <label class="field__label" for="full_name">Your name</label>
+            <input class="field__input" id="full_name" name="full_name" autocomplete="name" maxlength="120" required value="<%= values.full_name || '' %>" <%- invalid('full_name') %>>
+            <% if (err('full_name')) { %><p class="field__error" id="full_name-error"><%= err('full_name') %></p><% } %>
+          </div>
+          <div class="field">
+            <label class="field__label" for="email">Email</label>
+            <input class="field__input" id="email" name="email" type="email" autocomplete="email" maxlength="254" required value="<%= values.email || '' %>" <%- invalid('email') %>>
+            <% if (err('email')) { %><p class="field__error" id="email-error"><%= err('email') %></p><% } %>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="phone">Phone <span class="field__optional">optional</span></label>
+          <input class="field__input field__input--short" id="phone" name="phone" type="tel" autocomplete="tel" maxlength="40" value="<%= values.phone || '' %>" <%- invalid('phone') %>>
+          <% if (err('phone')) { %><p class="field__error" id="phone-error"><%= err('phone') %></p><% } %>
+        </div>
+
+        <div class="form__row" data-show-for="org">
+          <div class="field">
+            <label class="field__label" for="organization">Organization <span class="field__optional">for funders, universities and businesses</span></label>
+            <input class="field__input" id="organization" name="organization" autocomplete="organization" maxlength="160" value="<%= values.organization || '' %>" <%- invalid('organization') %>>
+            <% if (err('organization')) { %><p class="field__error" id="organization-error"><%= err('organization') %></p><% } %>
+          </div>
+          <div class="field">
+            <label class="field__label" for="job_title">Your role <span class="field__optional">optional</span></label>
+            <input class="field__input" id="job_title" name="job_title" autocomplete="organization-title" maxlength="100" value="<%= values.job_title || '' %>" <%- invalid('job_title') %>>
+            <% if (err('job_title')) { %><p class="field__error" id="job_title-error"><%= err('job_title') %></p><% } %>
+          </div>
+        </div>
+
+        <div class="form__row">
+          <div class="field">
+            <label class="field__label" for="country_code">Country</label>
+            <select class="field__input" id="country_code" name="country_code" autocomplete="country" required <%- invalid('country_code') %>>
+              <option value="">Choose a country</option>
+              <% countries.forEach((c) => { %><option value="<%= c.country_code %>" <%= values.country_code === c.country_code ? 'selected' : '' %>><%= c.name %></option><% }) %>
+            </select>
+            <% if (err('country_code')) { %><p class="field__error" id="country_code-error"><%= err('country_code') %></p><% } %>
+          </div>
+          <div class="field">
+            <label class="field__label" for="region">State or province <span class="field__optional">optional</span></label>
+            <input class="field__input" id="region" name="region" autocomplete="address-level1" maxlength="80" value="<%= values.region || '' %>" <%- invalid('region') %>>
+            <% if (err('region')) { %><p class="field__error" id="region-error"><%= err('region') %></p><% } %>
+          </div>
+        </div>
+
+        <fieldset class="field field--group" id="focus_area_ids" tabindex="-1" <%- invalid('focus_area_ids') %>>
+          <legend class="field__label">Focus areas you care about</legend>
+          <div class="choices">
+            <% areas.forEach((a) => { %>
+              <label class="choice"><input type="checkbox" name="focus_area_ids" value="<%= a.focus_area_id %>" <%= has('focus_area_ids', a.focus_area_id) ? 'checked' : '' %>><span><%= a.name %></span></label>
+            <% }) %>
+          </div>
+          <% if (err('focus_area_ids')) { %><p class="field__error" id="focus_area_ids-error"><%= err('focus_area_ids') %></p><% } %>
+        </fieldset>
+
+        <fieldset class="field field--group" id="support_type_ids" tabindex="-1" <%- invalid('support_type_ids') %>>
+          <legend class="field__label">How you would like to help</legend>
+          <div class="choices">
+            <% supports.forEach((s) => { %>
+              <label class="choice"><input type="checkbox" name="support_type_ids" value="<%= s.support_type_id %>" <%= has('support_type_ids', s.support_type_id) ? 'checked' : '' %>><span><%= s.label %></span></label>
+            <% }) %>
+          </div>
+          <% if (err('support_type_ids')) { %><p class="field__error" id="support_type_ids-error"><%= err('support_type_ids') %></p><% } %>
+        </fieldset>
+
+        <div class="field" data-show-for="giving">
+          <label class="field__label" for="giving_range_id">Giving range per year <span class="field__optional">optional, donors and funders</span></label>
+          <select class="field__input field__input--short" id="giving_range_id" name="giving_range_id" <%- invalid('giving_range_id') %>>
+            <option value="">Prefer not to say</option>
+            <% ranges.forEach((r) => { %><option value="<%= r.giving_range_id %>" <%= String(values.giving_range_id) === String(r.giving_range_id) ? 'selected' : '' %>><%= r.label %></option><% }) %>
+          </select>
+          <% if (err('giving_range_id')) { %><p class="field__error" id="giving_range_id-error"><%= err('giving_range_id') %></p><% } %>
+        </div>
+
+        <div class="field" data-show-for="university">
+          <label class="field__label" for="university_program">University and program <span class="field__optional">universities only</span></label>
+          <input class="field__input" id="university_program" name="university_program" maxlength="120" value="<%= values.university_program || '' %>" <%- invalid('university_program') %>>
+          <% if (err('university_program')) { %><p class="field__error" id="university_program-error"><%= err('university_program') %></p><% } %>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="message">Your message</label>
+          <textarea class="field__input field__input--long" id="message" name="message" rows="6" maxlength="4000" required <%- invalid('message') %>><%= values.message || '' %></textarea>
+          <% if (err('message')) { %><p class="field__error" id="message-error"><%= err('message') %></p><% } %>
+        </div>
+
+        <div class="field field--checks">
+          <label class="choice"><input type="checkbox" name="newsletter" value="yes" <%= values.newsletter ? 'checked' : '' %>><span>Send me occasional updates about SR&amp;C's work</span></label>
+          <label class="choice"><input type="checkbox" id="consent" name="consent" value="yes" required <%= values.consent ? 'checked' : '' %> <%- invalid('consent') %>><span>SR&amp;C may contact me about this message <span class="field__optional">required</span></span></label>
+          <% if (err('consent')) { %><p class="field__error" id="consent-error"><%= err('consent') %></p><% } %>
+        </div>
+
+        <button class="button button--large" type="submit">Send inquiry</button>
+        <p class="form__note">We use your details only to reply to you and keep a record of our conversation.</p>
+      </form>
+      <% } %>
+    </section>
+
+    <aside class="contact__aside" aria-labelledby="people-title">
+      <h2 id="people-title" class="section-title section-title--sm">Who will reply</h2>
+      <% if (contacts.length) { %>
+        <ul class="people">
+          <% contacts.forEach((p) => { %>
+            <li class="person">
+              <span class="person__initials" aria-hidden="true"><%= p.name.split(' ').map((w) => w[0]).join('').slice(0, 2) %></span>
+              <span>
+                <strong class="person__name"><%= p.name %></strong>
+                <% if (p.title) { %><span class="person__title"><%= p.title %></span><% } %>
+                <span class="person__answers">Answers: <%= p.answers.join(', ').toLowerCase() %></span>
+              </span>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <figure class="contact__photo">
+        <%- include('../partials/photo', { p: photos.officeTeam, sizes: '(min-width: 64rem) 30vw, 100vw' }) %>
+        <figcaption>The SR&amp;C office team in Honiara</figcaption>
+      </figure>
+      <div class="office">
+        <h3>SR&amp;C office</h3>
+        <address><% office.address.forEach((line) => { %><%= line %><br><% }) %></address>
+        <p><% office.phones.forEach((p, i) => { %><a href="tel:<%= p.replace(/\s/g, '') %>"><%= p %></a><%= i < office.phones.length - 1 ? ' or ' : '' %><% }) %></p>
+        <p><a href="mailto:<%= office.email %>"><%= office.email %></a></p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script src="/js/inquiry.js" defer></script>

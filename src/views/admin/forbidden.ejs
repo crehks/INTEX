@@ -7,9 +7,9 @@
   const roleLabel = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
   const needed = neededRole === 'admin' ? 'the Admin role' : `the ${roleLabel[neededRole]} or Admin role`;
 %>
-<div class="wrap page">
+<div class="staff-page">
   <h1><%= title %></h1>
-  <p class="page__intro">This page needs <%= needed %>. You are signed in as <%= roleLabel[currentUser.role] %>.</p>
-  <p class="page__intro">If you need it for your work, ask an SR&amp;C admin to change your role.</p>
-  <p class="page__back"><a href="/admin">Back to the dashboard</a></p>
+  <p class="staff-page__intro">This page needs <%= needed %>. You are signed in as <%= roleLabel[currentUser.role] %>.</p>
+  <p class="staff-page__intro">If you need it for your work, ask an SR&amp;C admin to change your role.</p>
+  <p class="staff-page__back"><a href="/admin">Back to the dashboard</a></p>
 </div>
