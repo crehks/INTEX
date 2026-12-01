@@ -1,5 +1,5 @@
 # INTEX
-This repository contains the files related to our Integrated Exercise for SCRA. The functionality lets people learn about SR&C and users from all across the world access, and for staff, manage the site for SRCA when deployed. This is a academic project for the Information Systems Junior Core at BYU.
+This repository contains the files related to our Integrated Exercise for SR&C. The functionality lets people learn about SR&C and users from all across the world access, and for staff, manage the site for SRCA when deployed. This is a academic project for the Information Systems Junior Core at BYU.
 
 ## Prototype 1: skeleton
 
