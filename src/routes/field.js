@@ -15,4 +15,13 @@ router.get('/field', (req, res) => {
   res.render('field/index', { layout: 'layouts/field', title: 'Field app' });
 });
 
+// Field sync endpoint (stub until Tue evening). The only route that parses JSON.
+// 32 KB fits one entry with its metrics and note many times over; photos never come
+// through here (they upload separately, after the entry syncs). CSRF is checked
+// app-wide from the X-CSRF-Token header (see middleware/csrf.js and docs/README.md
+// for how the offline app gets a fresh token).
+router.post('/field/api/sync', express.json({ limit: '32kb' }), (req, res) => {
+  res.status(501).json({ status: 'not_implemented' });
+});
+
 module.exports = router;

@@ -1,24 +1,47 @@
-// Express application: security headers, views, static files, routes, health check
-// and error handling. server.js starts it; keeping the two apart lets tests load the
-// app without opening a port.
+// Express application: security headers, HTTPS, compression, static files, sessions,
+// CSRF, views, routes, health checks and error handling. server.js starts it; keeping
+// the two apart lets tests load the app without opening a port.
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
+const compression = require('compression');
 const expressLayouts = require('express-ejs-layouts');
 const config = require('./config');
 const db = require('./integrations/db');
+const requireHttps = require('./middleware/https');
+const session = require('./middleware/session');
+const csrf = require('./middleware/csrf');
+const navItems = require('./nav');
 
 const app = express();
 
 // Behind the AWS load balancer the original request arrives as HTTP with an
 // X-Forwarded-Proto header; trusting the first proxy lets req.secure and req.ip
-// report the real client values (needed for HTTPS redirects and rate limits later).
+// report the real client values (HTTPS redirect, secure cookies, rate limits).
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+// Health checks come first: no redirect, no session, no compression work, no views.
+// /health is shallow (is the process up?) so a brief database blip does not make the
+// ALB pull every instance at once and take the whole site down. /health/deep also
+// checks the database, for people and monitoring. Neither body reveals any detail.
+app.get('/health', (req, res) => res.status(200).json({ status: 'ok' }));
+app.get('/health/deep', async (req, res) => {
+  try {
+    await db.query('SELECT 1');
+    res.status(200).json({ status: 'ok' });
+  } catch (err) {
+    console.error('[health/deep] database check failed:', err.message);
+    res.status(503).json({ status: 'error' });
+  }
+});
+
+app.use(requireHttps);
+
 // helmet's defaults set a strict Content-Security-Policy (scripts, styles and fonts
 // from this site only), which works because the site uses no CDNs and no inline
-// scripts. upgrade-insecure-requests is turned off locally, where there is no HTTPS.
+// scripts. HSTS is on by default (one year); browsers only honour it over HTTPS, so
+// it takes effect in production. upgrade-insecure-requests is off locally (no HTTPS).
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
@@ -26,6 +49,41 @@ app.use(helmet({
     },
   },
 }));
+
+// Gzip text responses (HTML, CSS, JS, JSON, webmanifest). Done in the app rather than
+// relying on Beanstalk's nginx, whose gzip settings we would have to verify per
+// platform version; this way the field app's 1 MB budget holds wherever it runs.
+app.use(compression({
+  filter: (req, res) => /webmanifest/.test(res.getHeader('Content-Type') || '') || compression.filter(req, res),
+}));
+
+// Static files, cached per kind of file instead of one global maxAge:
+//  - /fonts: a year, immutable. Font files never change in place; a new brand font
+//    gets a new file name.
+//  - /field: a day. Field assets are meant to be kept (the service worker will
+//    precache them later), and phones on slow 3G should not refetch them.
+//  - everything else (css, js, favicon): 5 minutes, then revalidate with the ETag, so a
+//    brand change in tokens.css reaches visitors within minutes of a deploy.
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  // public/field/ holds the manifest and icons. Without this, a request for /field
+  // would be redirected to /field/ instead of reaching the field app route.
+  redirect: false,
+  setHeaders(res, filePath) {
+    const p = filePath.replace(/\\/g, '/');
+    if (p.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
+    if (p.includes('/public/fonts/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    else if (p.includes('/public/field/')) res.setHeader('Cache-Control', 'public, max-age=86400');
+    else res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+  },
+}));
+
+// Body parsing. Form posts only, small: no public form needs more than 10 KB, and a
+// low limit blunts oversized-payload abuse. JSON is parsed only on the field sync
+// route (routes/field.js), not site-wide.
+app.use(express.urlencoded({ extended: false, limit: '10kb' }));
+
+app.use(session);
+app.use(csrf.provideToken);
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
@@ -36,33 +94,13 @@ app.set('layout', 'layouts/site');
 app.use((req, res, next) => {
   res.locals.currentPath = req.path;
   res.locals.title = undefined;
+  res.locals.navItems = navItems;
   next();
 });
 
-// Static files. Fonts and CSS get a long cache; the manifest stays short-lived so
-// changes reach installed field phones quickly.
-app.use(express.static(path.join(__dirname, '..', 'public'), {
-  maxAge: config.isProduction ? '7d' : 0,
-  // public/field/ holds the manifest (and later sw.js). Without this, a request for
-  // /field would be redirected to /field/ instead of reaching the field app route.
-  redirect: false,
-  setHeaders(res, filePath) {
-    if (filePath.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
-  },
-}));
-
-// Health check for the load balancer. 200 only when the app AND the database
-// answer, so the balancer stops sending traffic to an instance that lost RDS.
-// No details in the body: it is public.
-app.get('/health', async (req, res) => {
-  try {
-    await db.query('SELECT 1');
-    res.status(200).json({ status: 'ok', db: 'ok' });
-  } catch (err) {
-    console.error('[health] database check failed:', err.message);
-    res.status(503).json({ status: 'error', db: 'unreachable' });
-  }
-});
+// Every POST/PUT/PATCH/DELETE must carry the session's CSRF token. Applied app-wide
+// so a new form route cannot forget it.
+app.use(csrf.verifyToken);
 
 app.use(require('./routes/public'));
 app.use(require('./routes/admin'));
@@ -81,8 +119,15 @@ app.use((req, res) => {
 // production, because they reveal file paths and code to anyone.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  // A body over the size limit is the sender's mistake, not a server fault.
+  if (err.type === 'entity.too.large') {
+    return res.status(413).render('error', {
+      title: 'Message too long',
+      message: 'What you sent is longer than this form accepts. Shorten it and try again.',
+    });
+  }
   console.error('[error]', err);
-  res.status(err.status || 500).render('error', {
+  return res.status(err.status || 500).render('error', {
     title: 'Something went wrong',
     message: 'The page could not load. Try again in a minute. If it keeps happening, contact SR&C staff.',
     detail: config.isProduction ? null : err.stack,

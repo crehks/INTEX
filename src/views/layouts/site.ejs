@@ -1,12 +1,22 @@
+<%
+  const pageTitle = title ? `${title} | Solomon Rise & Care` : 'Solomon Rise & Care Association';
+  const pageDescription = 'Solomon Rise & Care Association (SR&C) uplifts families in the Solomon Islands through education, clean water and shelter, and job creation.';
+%>
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title ? `${title} | Solomon Rise & Care` : 'Solomon Rise & Care Association' %></title>
-  <meta name="description" content="Solomon Rise & Care Association (SR&C) uplifts families in the Solomon Islands through education, clean water and shelter, and job creation.">
+  <title><%= pageTitle %></title>
+  <meta name="description" content="<%= pageDescription %>">
+  <%# Open Graph: how a shared link looks on Facebook/WhatsApp, which supporters use. No og:image until real consented photos exist. %>
+  <meta property="og:title" content="<%= pageTitle %>">
+  <meta property="og:description" content="<%= pageDescription %>">
+  <meta property="og:type" content="website">
   <meta name="theme-color" content="#0b6152">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/literata-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/site.css">
   <script src="/js/nav.js"></script>

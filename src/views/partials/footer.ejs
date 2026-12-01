@@ -1,3 +1,5 @@
+<%# Footer links use the same built flags as the header (src/nav.js). %>
+<% const footerLinks = navItems.filter((item) => item.built); %>
 <footer class="site-footer">
   <div class="wrap site-footer__grid">
     <div>
@@ -6,9 +8,9 @@
     </div>
     <nav aria-label="About this site">
       <ul>
-        <li><a href="/contact">Contact us</a></li>
-        <li><a href="/privacy">Privacy</a></li>
-        <li><a href="/accountability">Where the money goes</a></li>
+        <% footerLinks.forEach((item) => { %>
+          <li><a href="<%= item.href %>"><%= item.label %></a></li>
+        <% }) %>
       </ul>
     </nav>
     <nav aria-label="Staff">

@@ -55,8 +55,8 @@
           <li class="focus-area">
             <h3><%= area.name %></h3>
             <p><%= area.summary %></p>
-            <%# Later: /our-work/<slug> once the focus area pages exist. %>
-            <a class="focus-area__link" href="/our-work">More about <%= area.name.toLowerCase() %></a>
+            <%# href is /our-work/<slug> once that route is built (OUR_WORK_DETAIL_BUILT in routes/public.js). %>
+            <a class="focus-area__link" href="<%= area.href %>">More about <%= area.name.toLowerCase() %></a>
           </li>
         <% }) %>
       </ul>

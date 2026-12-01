@@ -7,7 +7,12 @@
   <title><%= title %> | SR&amp;C</title>
   <meta name="theme-color" content="#0b6152">
   <link rel="manifest" href="/field/manifest.webmanifest">
-  <%# Field budget: tokens + one small stylesheet, system fonts, no images, no web font. %>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <%#
+    Field budget: tokens + one small stylesheet + a tiny SVG favicon. System fonts only:
+    never fonts.css, site.css, nav.js, images or anything from another host.
+    Check with `npm run budget` (must stay under 1,000,000 bytes).
+  %>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/field.css">
   <%#

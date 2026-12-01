@@ -373,3 +373,13 @@ main:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* ---------- Honeypot (spam trap, see partials/honeypot.ejs) ---------- */
+/* Moved off-screen rather than display:none: some bots skip fields that are display:none. */
+.hp-field {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

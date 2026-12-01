@@ -1,17 +1,13 @@
 <%#
-  Site header. The nav list is data so adding a page means one line here.
+  Site header. Links come from src/nav.js and only pages marked built: true are shown,
+  so visitors never land on a "coming soon" page from the menu.
   "Get involved" is the only highlighted action, and it leads to the inquiry flow:
   there is deliberately no donate button (donations are out of scope per the client).
 %>
 <%
-  const navItems = [
-    { href: '/about', label: 'About' },
-    { href: '/our-work', label: 'Our work' },
-    { href: '/businesses', label: 'Businesses' },
-    { href: '/accountability', label: 'Accountability' },
-    { href: '/impact-map', label: 'Impact map' },
-    { href: '/contact', label: 'Contact' },
-  ];
+  const shown = navItems.filter((item) => item.built && !item.footerOnly);
+  const links = shown.filter((item) => !item.isAction);
+  const actions = shown.filter((item) => item.isAction);
   const isCurrent = (href) => currentPath === href || currentPath.startsWith(href + '/');
 %>
 <header class="site-header">
@@ -25,10 +21,12 @@
     </div>
     <nav id="site-nav" class="site-nav" aria-label="Main">
       <ul class="site-nav__list">
-        <% navItems.forEach((item) => { %>
+        <% links.forEach((item) => { %>
           <li><a class="site-nav__link" href="<%= item.href %>" <%- isCurrent(item.href) ? 'aria-current="page"' : '' %>><%= item.label %></a></li>
         <% }) %>
-        <li class="site-nav__item--action"><a class="button" href="/get-involved" <%- isCurrent('/get-involved') ? 'aria-current="page"' : '' %>>Get involved</a></li>
+        <% actions.forEach((item) => { %>
+          <li class="site-nav__item--action"><a class="button" href="<%= item.href %>" <%- isCurrent(item.href) ? 'aria-current="page"' : '' %>><%= item.label %></a></li>
+        <% }) %>
       </ul>
     </nav>
   </div>

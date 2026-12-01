@@ -1,0 +1,68 @@
+-- Least-privilege role for the web app (IS 404 / brief: least privilege).
+-- Run AFTER db/sr&c_schema.sql, as the schema owner (RDS master user or local postgres).
+-- npm run db:load runs it automatically.
+--
+-- srca_web is a NOLOGIN group role: it holds the grants. The login the app actually
+-- uses is created outside this file (its password must never be in the repo):
+--   CREATE ROLE srca_web_login LOGIN PASSWORD '...';  GRANT srca_web TO srca_web_login;
+-- and DB_USER / DB_PASSWORD in the Beanstalk environment point at that login.
+--
+-- Every grant below is derived from the SQL the app runs (src/db/queries/*.sql);
+-- the query that needs it is named beside it. Nothing else is granted, so a bug or an
+-- injected statement cannot read password hashes, read the audit log, delete rows or
+-- change the schema. Adding a query that touches a new table means adding its grant here.
+-- Re-runnable: it revokes everything first, then grants.
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'srca_web') THEN
+    CREATE ROLE srca_web NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
+  END IF;
+END $$;
+
+-- Start from nothing on every table and sequence (drops grants from any earlier run).
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM srca_web;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM srca_web;
+-- No CREATE on the schema: the app can never create or alter tables (PG15+ already
+-- withholds this from PUBLIC; stated explicitly so it holds on any version).
+REVOKE CREATE ON SCHEMA public FROM srca_web;
+GRANT USAGE ON SCHEMA public TO srca_web;
+
+-- Read-only lookups and public content
+GRANT SELECT ON focus_area TO srca_web;          -- Q2, Q3, Q7, app-focus-areas
+GRANT SELECT ON program TO srca_web;             -- Q2, Q3
+GRANT SELECT ON project TO srca_web;             -- Q2, Q3, Q10, Q15
+GRANT SELECT ON province TO srca_web;            -- Q3
+GRANT SELECT ON metric_type TO srca_web;         -- Q1, Q2, Q15
+GRANT SELECT ON entry_type TO srca_web;          -- Q10
+GRANT SELECT ON entry_metric TO srca_web;        -- Q1, Q2, Q15
+GRANT SELECT ON result_baseline TO srca_web;     -- Q1
+GRANT SELECT ON photo, photo_consent TO srca_web;-- Q4
+GRANT SELECT ON content_item, content_version TO srca_web; -- Q5
+GRANT SELECT ON inquiry, inquiry_type, inquiry_focus_area TO srca_web; -- Q7, Q8
+GRANT SELECT ON crm_account, crm_status TO srca_web;       -- Q7, Q16
+GRANT SELECT ON email_message TO srca_web;       -- Q8
+GRANT SELECT ON ai_triage, ai_run TO srca_web;   -- Q13, Q14
+GRANT SELECT ON donor_update_figure TO srca_web; -- Q15
+
+-- app_user: only the two columns the queries show (Q7, Q10, Q16 join for a display name).
+-- password_hash and mfa_secret_enc stay unreadable; the login step will add exactly the
+-- columns sign-in needs.
+GRANT SELECT (user_id, display_name) ON app_user TO srca_web;
+
+-- Writes
+-- Q6: INSERT ... ON CONFLICT DO UPDATE ... RETURNING needs INSERT, UPDATE, and SELECT
+-- (the conflict check, the SET reads contact.phone, RETURNING reads contact_id).
+GRANT SELECT, INSERT, UPDATE ON contact TO srca_web;
+-- Q9 (upsert, newer wins), Q10/Q15/Q1/Q2/Q4 (reads), Q11 (approve).
+GRANT SELECT, INSERT, UPDATE ON field_entry TO srca_web;
+-- Q12: withdraw consent (UPDATE with a WHERE, so SELECT is needed too); Q4 reads it.
+GRANT SELECT, UPDATE ON consent TO srca_web;
+-- Q11, Q16: append-only audit trail. INSERT only: no SELECT, UPDATE or DELETE.
+GRANT INSERT ON audit_log TO srca_web;
+
+-- Identity sequences for the tables the app inserts into with a generated id.
+-- (field_entry ids are client-generated UUIDs, so it needs no sequence.)
+GRANT USAGE ON SEQUENCE contact_contact_id_seq TO srca_web;     -- Q6
+GRANT USAGE ON SEQUENCE audit_log_audit_id_seq TO srca_web;     -- Q11, Q16
+
+-- No DELETE anywhere: no current query deletes a row.

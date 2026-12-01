@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Confirmed by the team (2026-11-30): Node.js 20 + Express, server-rendered EJS views, plain CSS with design tokens defined once in `public/css/tokens.css`, small vanilla JS only where needed, no framework build step. The field app is an installable offline-first PWA (service worker, IndexedDB, Web App Manifest, geolocation, canvas photo resize). Data lives in PostgreSQL on AWS RDS, photos in S3, and the app runs on Elastic Beanstalk behind an ALB. Schema: `db/sr&c_schema.sql` in the INTEX working folder.
+Confirmed by the team (2026-11-30): Node.js 22 + Express, server-rendered EJS views, plain CSS with design tokens defined once in `public/css/tokens.css`, small vanilla JS only where needed, no framework build step. The field app is an installable offline-first PWA (service worker, IndexedDB, Web App Manifest, geolocation, canvas photo resize). Data lives in PostgreSQL on AWS RDS, photos in S3, and the app runs on Elastic Beanstalk behind an ALB. Schema: `db/sr&c_schema.sql` in the INTEX working folder.
 
 ## Users
 

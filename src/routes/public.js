@@ -3,8 +3,14 @@
 // each teammate can replace one route without touching the others.
 const express = require('express');
 const queries = require('../db');
+const { inquiryLimiter, honeypot } = require('../middleware/rateLimit');
 
 const router = express.Router();
+
+// Per-focus-area pages (/our-work/<slug>) are not built yet. Flip this to true when
+// that route exists and the Home cards will link to each area's own page.
+const OUR_WORK_DETAIL_BUILT = false;
+const focusAreaHref = (slug) => (OUR_WORK_DETAIL_BUILT && slug ? `/our-work/${encodeURIComponent(slug)}` : '/our-work');
 
 // Format for people, not machines: "1,234" and "15 November 2026". Dates arrive as
 // 'YYYY-MM-DD' strings (see integrations/db.js), so they are formatted in UTC to
@@ -27,7 +33,7 @@ router.get('/', async (req, res) => {
       value: numberFormat.format(Number(r.value)),
       asOfIso: r.as_of_date,
     }));
-    focusAreas = areaRows;
+    focusAreas = areaRows.map((a) => ({ ...a, href: focusAreaHref(a.slug) }));
   } catch (err) {
     // A database hiccup should not take the whole Home page down. Show the page
     // with an honest "unavailable" note and log the cause for staff.
@@ -73,5 +79,16 @@ const placeholders = [
 for (const page of placeholders) {
   router.get(page.path, (req, res) => res.render('public/coming-soon', page));
 }
+
+// Inquiry form submission. The form itself is built in the next step (Q6 + inquiry
+// insert + auto-reply); the protections are wired now so that step cannot ship
+// without them. Order matters: the rate limit runs first (cheapest refusal), the CSRF
+// token is already checked app-wide in app.js, then the honeypot drops bot posts.
+router.post('/contact', inquiryLimiter, honeypot('website'), (req, res) => {
+  res.status(503).render('public/coming-soon', {
+    title: 'Contact us',
+    intro: 'The inquiry form is not live yet, so your message was not saved. Please try again soon.',
+  });
+});
 
 module.exports = router;

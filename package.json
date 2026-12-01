@@ -7,16 +7,20 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "db:load": "node scripts/db-load.js"
+    "db:load": "node scripts/db-load.js",
+    "budget": "node scripts/field-budget.js"
   },
   "engines": {
     "node": "22.x"
   },
   "dependencies": {
+    "compression": "^1.8.2",
+    "cookie-session": "^2.1.1",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
     "express": "^4.21.2",
     "express-ejs-layouts": "^2.5.1",
+    "express-rate-limit": "^8.7.5",
     "helmet": "^8.0.0",
     "pg": "^8.13.1"
   }

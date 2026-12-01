@@ -48,6 +48,15 @@ module.exports = {
     user: env.DB_USER,
     password: env.DB_PASSWORD,
     ssl: env.DB_SSL === 'true',
+    // Optional: path to the AWS RDS CA bundle. When set (with DB_SSL=true) the app
+    // verifies the database's certificate instead of only encrypting the connection.
+    sslCaPath: env.DB_SSL_CA_PATH || null,
+  },
+  // Optional: schema-owner login used only by `npm run db:load` (it drops and creates
+  // tables, which the app's own least-privilege role cannot do). Falls back to DB_USER.
+  dbAdmin: {
+    user: env.DB_ADMIN_USER || env.DB_USER,
+    password: env.DB_ADMIN_PASSWORD || env.DB_PASSWORD,
   },
   mail: { from: env.MAIL_FROM, resendApiKey: env.RESEND_API_KEY },
   storage: { bucket: env.S3_BUCKET, region: env.AWS_REGION },

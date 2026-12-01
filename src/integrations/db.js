@@ -3,8 +3,19 @@
 // flooded with connections. There is no stub here on purpose: locally the app talks
 // to a real PostgreSQL 16 (Docker) loaded with db/sr&c_schema.sql, so every number
 // on screen comes from the same SQL that will run on RDS.
+const fs = require('fs');
 const { Pool, types } = require('pg');
 const config = require('../config');
+
+// TLS to the database. With the RDS CA bundle (DB_SSL_CA_PATH) the certificate is
+// verified, which also blocks a man-in-the-middle. Without it, DB_SSL=true still
+// encrypts but trusts any certificate (kept as a fallback so a missing bundle cannot
+// take the site down). Local Docker has no TLS at all (DB_SSL=false).
+function sslOptions(db) {
+  if (!db.ssl) return false;
+  if (db.sslCaPath) return { ca: fs.readFileSync(db.sslCaPath, 'utf8'), rejectUnauthorized: true };
+  return { rejectUnauthorized: false };
+}
 
 // Return DATE columns as plain 'YYYY-MM-DD' strings. By default pg turns them into
 // JavaScript Dates at local midnight, which shifts "as of" dates by a day whenever
@@ -17,8 +28,7 @@ const pool = new Pool({
   database: config.db.database,
   user: config.db.user,
   password: config.db.password,
-  // RDS requires an encrypted connection; local Docker has no certificate.
-  ssl: config.db.ssl ? { rejectUnauthorized: false } : false,
+  ssl: sslOptions(config.db),
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
@@ -59,4 +69,4 @@ async function withTransaction(work) {
   }
 }
 
-module.exports = { pool, query, withTransaction };
+module.exports = { pool, query, withTransaction, sslOptions };
