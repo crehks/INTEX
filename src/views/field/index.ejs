@@ -5,7 +5,9 @@
 %>
 <header class="app-bar">
   <div class="app-bar__inner">
+    <%# Text, not the logo image: the teal shell would vanish on the teal bar, and text costs no bytes. %>
     <a class="app-bar__brand" href="/field">SR&amp;C <span>Field</span></a>
+    <%# role="status": once sync is built, screen readers will hear "Sent" or "Waiting for signal". %>
     <p class="sync-status" role="status">
       <span class="sync-status__dot" aria-hidden="true"></span>
       Sync not set up yet
@@ -19,6 +21,7 @@
       <h1>My entries</h1>
       <p class="app-lede">Record visits, people served, business numbers and stories, even with no signal.</p>
 
+      <%# Empty state explains what will happen here instead of showing a blank list. %>
       <section class="empty-state" aria-labelledby="empty-title">
         <h2 id="empty-title">No entries on this phone yet</h2>
         <p>Recording entries is coming in the next build. Entries you save here will wait on the phone and send themselves when you have signal again.</p>
@@ -37,6 +40,7 @@
   </div>
 </main>
 
+<%# Pinned to the bottom of the screen (field.css) so the main action stays within thumb reach on a phone. %>
 <nav class="action-bar" aria-label="Field actions">
   <div class="action-bar__inner">
     <%# Disabled until the entry form exists; the note says why, so it is not a dead end. %>

@@ -1,3 +1,8 @@
+<%#
+  Layout for the public and admin site (express-ejs-layouts wraps every view in it unless
+  a route picks layouts/field). Pages set `title`; the description is shared until pages
+  get their own copy.
+%>
 <%
   const pageTitle = title ? `${title} | Solomon Rise & Care` : 'Solomon Rise & Care Association';
   const pageDescription = 'Solomon Rise & Care Association (SR&C) uplifts families in the Solomon Islands through education, clean water and shelter, and job creation.';
@@ -13,18 +18,24 @@
   <meta property="og:title" content="<%= pageTitle %>">
   <meta property="og:description" content="<%= pageDescription %>">
   <meta property="og:type" content="website">
+  <%# Browser bar color matches the mist page background (brand, tokens.css). %>
   <meta name="theme-color" content="#f1f6f5">
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <%# Preload the heading font so the hero headline doesn't swap fonts after it paints. %>
   <link rel="preload" href="/fonts/literata-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <%# Order matters: fonts, then tokens (variables), then site.css, which uses them. %>
   <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/site.css">
+  <%# No defer on purpose: see the comment at the top of public/js/nav.js. %>
   <script src="/js/nav.js"></script>
 </head>
 <body>
+  <%# First focusable element, so keyboard users can jump past the menu (WCAG 2.4.1). %>
   <a class="skip-link" href="#main">Skip to main content</a>
   <%- include('../partials/header') %>
+  <%# tabindex="-1" lets the skip link move focus into <main> itself. %>
   <main id="main" tabindex="-1">
     <%- body %>
   </main>

@@ -1,4 +1,8 @@
-<%# Footer links use the same built flags as the header (src/nav.js). %>
+<%#
+  Footer links use the same built flags as the header (src/nav.js); footer-only pages
+  such as Privacy appear here and not in the header. Two separate <nav> landmarks with
+  their own labels, so screen-reader users can tell site links from staff tools.
+%>
 <% const footerLinks = navItems.filter((item) => item.built); %>
 <footer class="site-footer">
   <div class="wrap site-footer__grid">
@@ -13,6 +17,7 @@
         <% }) %>
       </ul>
     </nav>
+    <%# Staff entry points stay small and in the footer: the public pages are for supporters. %>
     <nav aria-label="Staff">
       <ul>
         <li><a href="/admin/login">Staff sign in</a></li>

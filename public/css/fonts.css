@@ -1,11 +1,16 @@
-/* Brand font files (placeholder brand). Loaded by the public/admin layout ONLY.
+/* Web font files. The brand colors and logo are final (tokens.css), but the brand fonts
+   are not chosen yet, so Literata stays for now. Loaded by the public/admin layout ONLY.
    Kept out of tokens.css because the field app loads tokens.css and must never even
    reference a web font (1 MB budget on slow 3G). When the real brand font arrives,
    replace these rules and the files in /public/fonts (give new files new names: fonts
    are cached for a year). */
 
 /* Literata: open-source (SIL OFL) serif drawn for long reading on phone screens.
-   Self-hosted, Latin subset only; the public site's headings use it. */
+   Self-hosted, Latin subset only; the public site's headings use it. Self-hosting keeps
+   the CSP at 'self' and sends no visitor data to a font CDN. One variable file covers
+   every weight (200-900). font-display: swap shows system text at once instead of
+   blank text on a slow connection. unicode-range means the browser downloads a file
+   only when the page uses characters from it. */
 @font-face {
   font-family: "Literata";
   font-style: normal;

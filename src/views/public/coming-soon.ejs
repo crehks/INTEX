@@ -1,7 +1,11 @@
-<%# Shared placeholder for pages built in later steps. Plain on purpose. %>
+<%#
+  Shared placeholder for pages built in later steps. Plain on purpose. It always offers
+  a way forward (inquiry or Home) so a visitor who arrives by URL isn't stranded.
+%>
 <div class="wrap page">
   <h1><%= title %></h1>
   <p class="page__intro"><%= intro %></p>
+  <%# role="note": supporting information, not an alert, so screen readers don't interrupt. %>
   <div class="notice" role="note">
     <p class="notice__title">Coming soon</p>
     <p>This page is being built. In the meantime, you can <a href="/get-involved">get in touch</a> or go back to the <a href="/">home page</a>.</p>

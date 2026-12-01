@@ -13,14 +13,18 @@
       </div>
     </div>
 
+    <%# The results ledger. Three states (error, empty, data) so a DB outage never shows a fake 0. %>
     <section class="ledger" aria-labelledby="results-title">
       <h2 id="results-title">What the records show</h2>
       <% if (resultsError) { %>
+        <%# role="status" announces the problem politely to screen readers. %>
         <p class="ledger__empty" role="status">Results can't be loaded right now. Please try again shortly.</p>
       <% } else if (results.length === 0) { %>
         <p class="ledger__empty">No approved results yet. Figures appear here once SR&amp;C staff approve field records.</p>
       <% } else { %>
+        <%# Source and date shown on purpose: donors should see where every figure comes from. %>
         <p class="ledger__source">Counted from approved field records and SR&amp;C program data, as of <time datetime="<%= asOfIso %>"><%= asOf %></time>.</p>
+        <%# A description list keeps each label paired with its number for screen readers. %>
         <dl class="ledger__rows">
           <% results.forEach((r) => { %>
             <div class="ledger__row">
@@ -34,6 +38,7 @@
   </div>
 </section>
 
+<%# Reserved photo slot (fixed aspect ratio in site.css, so the real photo won't shift the layout). %>
 <div class="wrap">
   <figure class="photo-placeholder" role="img" aria-label="Photo placeholder. A consented photo from an SR&amp;C project will go here.">
     <figcaption>
@@ -49,6 +54,7 @@
       <h2 id="focus-title">Three focus areas</h2>
       <p>Each one starts with a need that local leaders have seen in a family's home.</p>
     </div>
+    <%# focusAreas comes from app-focus-areas.sql; an empty list means the query failed or the table is empty. %>
     <% if (focusAreas.length) { %>
       <ul class="focus-list">
         <% focusAreas.forEach((area) => { %>
@@ -78,6 +84,7 @@
   </div>
 </section>
 
+<%# Closing call to action leads to the inquiry form. No donate button: donations are out of scope (client). %>
 <section class="closing" aria-labelledby="closing-title">
   <div class="wrap">
     <h2 id="closing-title">Want to work with SR&amp;C?</h2>
