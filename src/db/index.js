@@ -1,7 +1,7 @@
-// Query loader. The SQL lives in .sql files (src/db/queries/), copied from the tested
-// IS 402 file db/srca_queries.sql, instead of being written as strings inside route
-// code. That keeps one reviewable copy of each query and lets the same text be run
-// in psql while debugging.
+// Query loader. The SQL lives in .sql files (src/db/queries/), one query per file,
+// instead of being written as strings inside route code. Q1-Q16 came from the IS 402
+// query set (db/srca_queries.sql, retired 2026-12-01), so these files are now the only
+// copy. One reviewable file per query, and the same text can be run in psql to debug.
 //
 // Files load once at startup; a missing or misnamed file fails immediately rather
 // than on the first request that needs it.

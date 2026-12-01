@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q13. AI triage accuracy: staff overrides vs the AI prediction, on reviewed inquiries.
 SELECT COUNT(*) AS reviewed,
        ROUND(100.0 * AVG((predicted_type_id = final_type_id)::int), 1) AS type_pct,

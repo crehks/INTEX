@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q11. Approve an entry (reviewer cannot be the recorder: enforced by a CHECK), and log it.
 --      One statement: the audit row is written only from the rows the UPDATE actually changed,
 --      so an entry that is missing or no longer pending logs nothing and returns no row.

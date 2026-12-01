@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q2. Results per pillar page (pillar is derived: project -> program -> focus_area).
 SELECT fa.name AS pillar, mt.label, SUM(em.value) AS total, MAX(fe.entry_date) AS as_of_date
 FROM entry_metric em

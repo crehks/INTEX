@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q7. Admin inquiry list with filters (type, status, pillar, owner); NULL parameter = no filter.
 SELECT i.inquiry_id, i.submitted_at, c.full_name, a.name AS account, it.label AS type, cs.label AS status,
        u.display_name AS owner,

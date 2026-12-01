@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q10. Review queue: pending entries (including entries edited after an earlier review), oldest first.
 SELECT fe.entry_id, fe.entry_date, p.name AS project, et.label AS type, u.display_name AS recorded_by,
        fe.review_status, fe.recorded_at, fe.synced_at

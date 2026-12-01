@@ -16,15 +16,13 @@ Planned files, written in later steps: `admin-guide.md` (KR2: publish, approve, 
 
 ## Database roles
 
-Defined in `db/sr&c_schema.sql` (schema, two group roles) and `db/app-role.sql` (the app's role). `npm run db:load` runs both.
+Defined in `db/app-role.sql` only. Since 2026-12-01 the IS 402 schema file `db/sr&c_schema.sql` creates no roles or grants (Cameron removed them), so least privilege for the app lives entirely in `app-role.sql`. `npm run db:load` runs the schema, then the role file.
 
 | Role | Type | Who uses it | Privileges |
 |---|---|---|---|
 | RDS master user (`postgres` locally) | LOGIN, schema owner | Only `npm run db:load` and the DBA, via `DB_ADMIN_USER` | Owns every table; can create, drop and grant. Never used by the running app. |
 | `srca_web` | NOLOGIN group | The running app, through a login that is a member | Exactly what Q1-Q16 and `app-focus-areas.sql` need (table below). No DELETE, no CREATE, no superuser. |
 | `srca_web_login` (AWS) / `srca_web_local` (laptop) | LOGIN, member of `srca_web` | `DB_USER` in Beanstalk / `.env` | Inherits `srca_web` only. Created by hand on RDS: `CREATE ROLE srca_web_login LOGIN PASSWORD '...'; GRANT srca_web TO srca_web_login;` (password in Secrets Manager, never in the repo). `db:load` creates the local one. |
-| `srca_app` | NOLOGIN group (from the schema file) | Not used by the app | SELECT, INSERT, UPDATE, DELETE on all tables; UPDATE/DELETE revoked on `audit_log`. Broader than the app needs; kept because the IS 402 schema defines it. |
-| `srca_readonly` | NOLOGIN group (from the schema file) | Reporting / read-only analysis | SELECT on all tables except `app_user`. |
 
 `srca_web` grants (each derived from the queries that use it):
 

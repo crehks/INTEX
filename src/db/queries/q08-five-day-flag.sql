@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q8. Inquiries with no staff reply after 5 business days (Mon-Fri), computed on read.
 SELECT i.inquiry_id, c.full_name, i.submitted_at
 FROM inquiry i

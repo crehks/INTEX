@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q1. Headline results for the Home page: approved entries + baseline, with an as-of date.
 --     'sum' metrics add up; 'latest' metrics (employees, ...) take each project's newest approved value.
 WITH approved AS (

@@ -37,13 +37,13 @@ Node.js 22 + Express, server-rendered EJS views, plain CSS, `pg` with raw SQL. N
 | `src/adminNav.js` | Staff nav items with the lowest role allowed for each |
 | `src/password.js` | scrypt password hashing (Node's built-in `crypto`) |
 | `src/integrations/` | `db.js` (pg pool), `mail.js` (Resend), `storage.js` (S3), `ai.js` (LLM). Mail, storage and AI are stubs while `USE_STUBS=true` |
-| `src/db/queries/` | Q1-Q16 from `db/srca_queries.sql`, one file each, plus `app-*.sql` app queries (focus areas, sign-in, session reload, approved this month); `src/db/index.js` loads and runs them |
+| `src/db/queries/` | Q1-Q16 (the only copy since the IS 402 query file was retired 2026-12-01), one file each, plus `app-*.sql` app queries (focus areas, sign-in, session reload, approved this month); `src/db/index.js` loads and runs them |
 | `src/middleware/` | `session.js` (express-session, in-memory store), `csrf.js`, `rateLimit.js` (limits + honeypot), `https.js`, `auth.js` (`requireLogin` re-reads the user every request; `requireRole` by minimum role) |
 | `src/routes/` | `public.js`, `admin.js`, `field.js` |
 | `src/views/` | `layouts/` (site, admin, field), `partials/`, `public/`, `admin/`, `field/` |
 | `public/css/tokens.css`, `fonts.css` | Every brand value and the brand font (placeholder until the team's brand lands); the field app never loads `fonts.css` |
 | `public/field/manifest.webmanifest` | Placeholder web app manifest for the field app |
-| `db/` | Schema and query source files (IS 402), `app-role.sql` (least-privilege app role) |
+| `db/` | `sr&c_schema.sql` (IS 402 schema, sample data and built-in checks; copy of `INTEX/db/sr&c_schema.sql`), `app-role.sql` (least-privilege app role) |
 | `scripts/` | `db-load.js`, `field-budget.js`, `set-dev-passwords.js` (local seed passwords from `DEV_SEED_PASSWORD`) |
 | `docs/` | Health checks, database roles, caching, CSRF notes; `AI_DISCLOSURE.md`; admin guide, runbook and handoff (later) |
 

@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q15. Donor update: every figure with the entry it came from.
 SELECT duf.donor_update_id, mt.label AS metric, em.value, fe.entry_date, p.name AS project, fe.entry_id AS source_entry
 FROM donor_update_figure duf

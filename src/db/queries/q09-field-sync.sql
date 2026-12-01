@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q9. Field app sync, newer wins. A retried upload (same client UUID, same recorded_at) changes nothing.
 -- A later edit of the same entry replaces the stored version and goes back to 'pending' so a reviewer sees it.
 -- The app also replaces that entry's entry_metric rows in the same transaction.

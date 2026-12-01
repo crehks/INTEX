@@ -1,4 +1,4 @@
--- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- From the IS 402 query set (db/srca_queries.sql, retired 2026-12-01). This file is now the only copy.
 -- Q4. Photos that may be shown publicly: approved entry, fully uploaded, at least one consent, none withdrawn.
 SELECT ph.photo_id, ph.storage_key, ph.alt_text, ph.caption, fe.project_id
 FROM photo ph
