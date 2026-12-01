@@ -12,6 +12,8 @@ const requireHttps = require('./middleware/https');
 const session = require('./middleware/session');
 const csrf = require('./middleware/csrf');
 const navItems = require('./nav');
+const adminNav = require('./adminNav');
+const { hasRole } = require('./middleware/auth');
 
 const app = express();
 
@@ -95,6 +97,10 @@ app.use((req, res, next) => {
   res.locals.currentPath = req.path;
   res.locals.title = undefined;
   res.locals.navItems = navItems;
+  // Staff pages: requireLogin replaces this with the user it re-read from the database.
+  res.locals.currentUser = null;
+  res.locals.hasRole = hasRole;
+  res.locals.adminNav = adminNav;
   next();
 });
 

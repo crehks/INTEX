@@ -1,0 +1,66 @@
+<%#
+  Layout for staff pages (sign-in, dashboard, admin tools). Same tokens and base styles
+  as the public site (site.css) so it reads as one organization, plus admin.css for the
+  staff header. No JavaScript: the nav simply wraps on a phone instead of collapsing.
+  Signed out (the sign-in page) shows only the wordmark; signed in adds the role-filtered
+  nav and who is signed in, with a sign-out button.
+%>
+<%
+  const pageTitle = title ? `${title} | SR&C staff` : 'SR&C staff';
+  const shown = currentUser ? adminNav.filter((item) => hasRole(currentUser, item.minRole)) : [];
+  // Dashboard is current only on /admin itself; other items also on their sub-pages.
+  const isCurrent = (href) => currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
+  const roleLabel = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %></title>
+  <%# Staff pages are private: keep them out of search results. %>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f1f6f5">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="staff-header">
+    <div class="wrap staff-header__bar">
+      <a class="wordmark" href="<%= currentUser ? '/admin' : '/' %>">
+        <img class="wordmark__logo" src="/img/logo-mark.png" alt="" width="128" height="128">
+        <span class="wordmark__name">Solomon Rise &amp; Care <span class="staff-header__tag">Staff</span></span>
+      </a>
+      <% if (currentUser) { %>
+        <div class="staff-header__user">
+          <p class="staff-header__who">
+            <span class="visually-hidden">Signed in as </span><strong><%= currentUser.display_name %></strong>
+            <span class="role-tag role-tag--<%= currentUser.role %>"><%= roleLabel[currentUser.role] %></span>
+          </p>
+          <%# Sign-out is a POST with the CSRF token, never a plain link (see routes/admin.js). %>
+          <form method="post" action="/admin/logout">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <button class="button button--quiet staff-header__signout" type="submit">Sign out</button>
+          </form>
+        </div>
+      <% } %>
+    </div>
+    <% if (shown.length) { %>
+      <nav class="staff-nav" aria-label="Staff">
+        <ul class="wrap staff-nav__list">
+          <% shown.forEach((item) => { %>
+            <li><a class="staff-nav__link" href="<%= item.href %>" <%- isCurrent(item.href) ? 'aria-current="page"' : '' %>><%= item.label %></a></li>
+          <% }) %>
+        </ul>
+      </nav>
+    <% } %>
+  </header>
+  <main id="main" tabindex="-1">
+    <%- body %>
+  </main>
+</body>
+</html>

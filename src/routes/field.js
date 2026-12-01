@@ -8,8 +8,15 @@
 //   Tue evening - service worker, IndexedDB queue, offline save and sync (Q9, newer wins)
 //   Wed (gated) - one compressed photo per entry, uploaded after the entry syncs
 const express = require('express');
+const { requireLogin, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
+
+// Field staff are viewers, so every staff role may use the field app: viewer or higher.
+// Static files under /field/ (manifest and icons now, the service worker later) are
+// served by express.static in app.js before this router runs, so they stay public.
+// Signed-out visitors are sent to /admin/login and brought back here afterwards.
+router.use('/field', requireLogin, requireRole('viewer'));
 
 router.get('/field', (req, res) => {
   res.render('field/index', { layout: 'layouts/field', title: 'Field app' });

@@ -43,14 +43,14 @@ Defined in `db/sr&c_schema.sql` (schema, two group roles) and `db/app-role.sql` 
 | email_message | SELECT | Q8 |
 | ai_triage, ai_run | SELECT | Q13, Q14 |
 | donor_update_figure | SELECT | Q15 |
-| app_user | SELECT on `user_id`, `display_name` only | Q7, Q10, Q16 (password hash and MFA secret unreadable) |
+| app_user | SELECT on `user_id`, `display_name`, `email`, `password_hash`, `role`, `is_active`, `mfa_enabled_at` only; no UPDATE | Q7, Q10, Q16 (names); `app-login-user` (sign-in), `app-session-user` (re-read every staff request). MFA secret stays unreadable; passwords are set by `scripts/set-dev-passwords.js` as the schema owner, never by the app |
 | contact | SELECT, INSERT, UPDATE | Q6 (upsert), Q7, Q8, Q16 |
 | field_entry | SELECT, INSERT, UPDATE | Q9 (sync), Q11 (approve), reads in Q1/Q2/Q4/Q8/Q10/Q15 |
 | consent | SELECT, UPDATE | Q12 (withdraw), Q4 |
 | audit_log | INSERT only | Q11, Q16 (append-only; the app cannot read or change it) |
 | sequences `contact_contact_id_seq`, `audit_log_audit_id_seq` | USAGE | Q6, Q11, Q16 |
 
-Tested 2026-11-30 on PostgreSQL 16 as `srca_web_local`: all 17 queries run; reading `app_user.password_hash` or `audit_log`, DELETE, UPDATE on `audit_log`, CREATE TABLE and DROP TABLE are all refused. When a new query touches a new table or column, add the grant to `db/app-role.sql` and this table.
+Tested 2026-11-30 on PostgreSQL 16 as `srca_web_local`: all 17 queries run; re-tested 2026-12-01 after the sign-in grants (reading `password_hash` now allowed, `mfa_secret_enc` and any UPDATE on `app_user` refused). In the 2026-11-30 test reading `app_user.password_hash` or `audit_log`, DELETE, UPDATE on `audit_log`, CREATE TABLE and DROP TABLE are all refused. When a new query touches a new table or column, add the grant to `db/app-role.sql` and this table.
 
 ## Caching and compression
 

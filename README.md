@@ -16,6 +16,13 @@ Node.js 22 + Express, server-rendered EJS views, plain CSS, `pg` with raw SQL. N
 4. `npm run db:load` loads `db/sr&c_schema.sql` (35 tables plus sample data) and `db/app-role.sql` (the app role). It drops and recreates every table, so never point it at a database with real data.
 5. `npm start`, then open http://localhost:3000. Health: http://localhost:3000/health (process) and /health/deep (database).
 6. `npm run budget` (with the app running) checks the field app stays under 1 MB.
+7. Staff sign-in: the seed accounts (`@srca.example`) have placeholder password hashes after `db:load`. Give them a local password without writing it anywhere:
+   ```powershell
+   $env:DEV_SEED_PASSWORD = Read-Host "Dev password"
+   npm run db:dev-passwords
+   Remove-Item Env:DEV_SEED_PASSWORD
+   ```
+   Then sign in at http://localhost:3000/admin/login (for example `hannah.lindgren@srca.example` = admin, `marcus.bell@` = editor, `ruth.maeta@` = viewer). Re-run after every `db:load`.
 
 **The deployed app connects as a member of the least-privilege role `srca_web`, never as `postgres` or the RDS master user.** Roles and grants: `docs/README.md` ("Database roles").
 
@@ -27,15 +34,17 @@ Node.js 22 + Express, server-rendered EJS views, plain CSS, `pg` with raw SQL. N
 | `src/config.js` | Reads environment variables; exits with a clear message if one is missing |
 | `src/app.js` | Express setup: health checks, HTTPS redirect, helmet, compression, static caching, body parsing, sessions, CSRF, views, 404 and error handling |
 | `src/nav.js` | Header/footer links with a `built` flag per page |
+| `src/adminNav.js` | Staff nav items with the lowest role allowed for each |
+| `src/password.js` | scrypt password hashing (Node's built-in `crypto`) |
 | `src/integrations/` | `db.js` (pg pool), `mail.js` (Resend), `storage.js` (S3), `ai.js` (LLM). Mail, storage and AI are stubs while `USE_STUBS=true` |
-| `src/db/queries/` | Q1-Q16 from `db/srca_queries.sql`, one file each, plus `app-focus-areas.sql`; `src/db/index.js` loads and runs them |
-| `src/middleware/` | `session.js` (signed cookie), `csrf.js`, `rateLimit.js` (limits + honeypot), `https.js`, `auth.js` (`requireLogin`/`requireRole` stubs, not wired yet) |
+| `src/db/queries/` | Q1-Q16 from `db/srca_queries.sql`, one file each, plus `app-*.sql` app queries (focus areas, sign-in, session reload, approved this month); `src/db/index.js` loads and runs them |
+| `src/middleware/` | `session.js` (express-session, in-memory store), `csrf.js`, `rateLimit.js` (limits + honeypot), `https.js`, `auth.js` (`requireLogin` re-reads the user every request; `requireRole` by minimum role) |
 | `src/routes/` | `public.js`, `admin.js`, `field.js` |
-| `src/views/` | `layouts/` (site, field), `partials/`, `public/`, `field/` |
+| `src/views/` | `layouts/` (site, admin, field), `partials/`, `public/`, `admin/`, `field/` |
 | `public/css/tokens.css`, `fonts.css` | Every brand value and the brand font (placeholder until the team's brand lands); the field app never loads `fonts.css` |
 | `public/field/manifest.webmanifest` | Placeholder web app manifest for the field app |
 | `db/` | Schema and query source files (IS 402), `app-role.sql` (least-privilege app role) |
-| `scripts/` | `db-load.js`, `field-budget.js` |
+| `scripts/` | `db-load.js`, `field-budget.js`, `set-dev-passwords.js` (local seed passwords from `DEV_SEED_PASSWORD`) |
 | `docs/` | Health checks, database roles, caching, CSRF notes; `AI_DISCLOSURE.md`; admin guide, runbook and handoff (later) |
 
 ### Configuration

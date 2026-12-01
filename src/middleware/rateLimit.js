@@ -23,13 +23,25 @@ const inquiryLimiter = rateLimit({
   handler: tooMany,
 });
 
-// Staff sign-in (wired when login is built): slows password guessing.
+// Staff sign-in: slows password guessing. Only FAILED attempts count
+// (skipSuccessfulRequests: a successful sign-in redirects with a 302, a failure answers
+// 401), so staff who share an office IP are not locked out by each other's normal use.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
-  handler: tooMany,
+  handler(req, res) {
+    res.status(429).render('admin/login', {
+      layout: 'layouts/admin',
+      title: 'Staff sign in',
+      email: '',
+      next: '/admin',
+      error: 'Too many sign-in attempts from this connection. Wait 15 minutes, then try again.',
+      notice: null,
+    });
+  },
 });
 
 /**

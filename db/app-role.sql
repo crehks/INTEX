@@ -44,10 +44,14 @@ GRANT SELECT ON email_message TO srca_web;       -- Q8
 GRANT SELECT ON ai_triage, ai_run TO srca_web;   -- Q13, Q14
 GRANT SELECT ON donor_update_figure TO srca_web; -- Q15
 
--- app_user: only the two columns the queries show (Q7, Q10, Q16 join for a display name).
--- password_hash and mfa_secret_enc stay unreadable; the login step will add exactly the
--- columns sign-in needs.
-GRANT SELECT (user_id, display_name) ON app_user TO srca_web;
+-- app_user: column-level, never the whole table.
+--   user_id, display_name  - Q7, Q10, Q16 join for a display name
+--   email, password_hash, is_active, mfa_enabled_at - app-login-user (sign-in)
+--   role, is_active        - app-session-user (reloaded on every staff request)
+-- mfa_secret_enc stays unreadable until the TOTP step (Thursday) needs it, and the app
+-- still cannot UPDATE app_user at all: passwords are set by scripts/set-dev-passwords.js
+-- running as the schema owner, not by the web app.
+GRANT SELECT (user_id, display_name, email, password_hash, role, is_active, mfa_enabled_at) ON app_user TO srca_web;
 
 -- Writes
 -- Q6: INSERT ... ON CONFLICT DO UPDATE ... RETURNING needs INSERT, UPDATE, and SELECT

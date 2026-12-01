@@ -1,0 +1,43 @@
+<%#
+  Staff sign-in. Plain HTML form, no JavaScript. One generic error for every failure
+  (routes/admin.js). Labels sit above the fields so they stay visible while typing, and
+  autocomplete hints let password managers fill both fields (WCAG 2.2 3.3.8, accessible
+  authentication: no puzzle, pasting and managers both work).
+%>
+<div class="wrap sign-in">
+  <h1>Staff sign in</h1>
+  <p class="sign-in__intro">For SR&amp;C staff. Field staff use the same account to open the field app.</p>
+
+  <% if (notice) { %>
+    <%# role="status": announced politely, it is good news, not an alert. %>
+    <p class="form-message form-message--ok" role="status"><%= notice %></p>
+  <% } %>
+  <% if (error) { %>
+    <%# role="alert" so screen readers announce the failure as soon as the page loads. %>
+    <p class="form-message form-message--error" id="sign-in-error" role="alert"><%= error %></p>
+  <% } %>
+
+  <form class="sign-in__form" method="post" action="/admin/login" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="next" value="<%= next %>">
+
+    <div class="field">
+      <label class="field__label" for="email">Email</label>
+      <input class="field__input" id="email" name="email" type="email" value="<%= email %>"
+             autocomplete="username" autocapitalize="none" spellcheck="false" required
+             <%- error ? 'aria-invalid="true" aria-describedby="sign-in-error"' : '' %>
+             <%- error || !email ? 'autofocus' : '' %>>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="password">Password</label>
+      <input class="field__input" id="password" name="password" type="password"
+             autocomplete="current-password" required
+             <%- error ? 'aria-invalid="true" aria-describedby="sign-in-error"' : '' %>>
+    </div>
+
+    <button class="button sign-in__submit" type="submit">Sign in</button>
+  </form>
+
+  <p class="sign-in__help">Forgot your password or locked out? Ask an SR&amp;C admin to reset it.</p>
+</div>

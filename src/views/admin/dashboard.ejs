@@ -1,0 +1,59 @@
+<%#
+  Staff dashboard: the IS 403 "meaningful metric for logged-in users". Three counts read
+  live from the database on every load (routes/admin.js), laid out as a ledger like the
+  Home page results: two rows are work waiting on staff, one is work finished this month,
+  and none is a trophy. Each row says
+  what the number means and where the work happens; rows for tools that do not exist yet
+  say so instead of linking to a dead page. data-metric lets the smoke test read each
+  value back and compare it with a direct SQL count.
+%>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const countedTime = countedAt.toLocaleTimeString('en-GB', { ...honiara, hour: '2-digit', minute: '2-digit' });
+  const countedDay = countedAt.toLocaleDateString('en-GB', { ...honiara, day: 'numeric', month: 'short' });
+  const monthName = countedAt.toLocaleDateString('en-GB', { ...honiara, month: 'long' });
+  const plural = (n, one, many) => (n === 1 ? one : many);
+%>
+<div class="wrap page dashboard">
+  <h1>Dashboard</h1>
+  <p class="page__intro">What is waiting on SR&amp;C staff, and what reviewers approved this month.</p>
+
+  <section class="ledger dashboard__ledger" aria-labelledby="work-heading">
+    <h2 id="work-heading">Review and reply work</h2>
+    <p class="ledger__source">Counted from the database at <time datetime="<%= countedAt.toISOString() %>"><%= countedTime %>, <%= countedDay %></time> (Honiara time). Reload the page to recount.</p>
+
+    <dl class="ledger__rows">
+      <div class="ledger__row dash-row">
+        <dt>
+          <span class="dash-row__label"><%= plural(metrics.pendingReview, 'Field entry', 'Field entries') %> waiting for review</span>
+          <% if (hasRole(currentUser, 'editor')) { %>
+            <a class="dash-row__action" href="/admin/review">Open the review queue</a>
+          <% } else { %>
+            <span class="dash-row__note">An editor or admin reviews these.</span>
+          <% } %>
+        </dt>
+        <dd data-metric="pending-review"><%= metrics.pendingReview %></dd>
+      </div>
+
+      <div class="ledger__row dash-row<%= metrics.overdueInquiries > 0 ? ' dash-row--late' : '' %>">
+        <dt>
+          <span class="dash-row__label"><%= plural(metrics.overdueInquiries, 'Inquiry', 'Inquiries') %> with no reply after 5 business days</span>
+          <% if (metrics.overdueInquiries > 0) { %>
+            <%# Said in words, not only by the amber number (WCAG 1.4.1, use of color). %>
+            <span class="dash-row__flag">Past the 5-day promise</span>
+          <% } %>
+          <span class="dash-row__note">The inquiry list is not built yet.</span>
+        </dt>
+        <dd data-metric="overdue-inquiries"><%= metrics.overdueInquiries %></dd>
+      </div>
+
+      <div class="ledger__row dash-row">
+        <dt>
+          <span class="dash-row__label"><%= plural(metrics.approvedThisMonth, 'Field entry', 'Field entries') %> approved in <%= monthName %></span>
+          <span class="dash-row__note">Approved entries feed the public results.</span>
+        </dt>
+        <dd data-metric="approved-this-month"><%= metrics.approvedThisMonth %></dd>
+      </div>
+    </dl>
+  </section>
+</div>
