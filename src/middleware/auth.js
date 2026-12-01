@@ -62,8 +62,9 @@ async function requireLogin(req, res, next) {
     }
   }
 
-  // JSON callers (the field app's sync) get a status code, not an HTML redirect.
-  if (req.is('application/json')) return res.status(401).json({ status: 'signed_out' });
+  // JSON callers (the field app's sync and token endpoints) get a status code, not an
+  // HTML redirect. originalUrl, because inside router.use('/field') req.path loses "/field".
+  if (req.is('application/json') || req.originalUrl.startsWith('/field/api/')) return res.status(401).json({ status: 'signed_out' });
   const back = encodeURIComponent(safeReturnPath(req.originalUrl));
   return res.redirect(`/admin/login?next=${back}`);
 }

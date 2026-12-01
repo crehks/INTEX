@@ -21,7 +21,7 @@ Defined in `db/app-role.sql` only. Since 2026-12-01 the IS 402 schema file `db/s
 | Role | Type | Who uses it | Privileges |
 |---|---|---|---|
 | RDS master user (`postgres` locally) | LOGIN, schema owner | Only `npm run db:load` and the DBA, via `DB_ADMIN_USER` | Owns every table; can create, drop and grant. Never used by the running app. |
-| `srca_web` | NOLOGIN group | The running app, through a login that is a member | Exactly what Q1-Q16 and `app-focus-areas.sql` need (table below). No DELETE, no CREATE, no superuser. |
+| `srca_web` | NOLOGIN group | The running app, through a login that is a member | Exactly what Q1-Q16 and the `app-*.sql` queries need (table below). DELETE only on `entry_metric`; no CREATE, no superuser. |
 | `srca_web_login` (AWS) / `srca_web_local` (laptop) | LOGIN, member of `srca_web` | `DB_USER` in Beanstalk / `.env` | Inherits `srca_web` only. Created by hand on RDS: `CREATE ROLE srca_web_login LOGIN PASSWORD '...'; GRANT srca_web TO srca_web_login;` (password in Secrets Manager, never in the repo). `db:load` creates the local one. |
 
 `srca_web` grants (each derived from the queries that use it):
@@ -31,8 +31,9 @@ Defined in `db/app-role.sql` only. Since 2026-12-01 the IS 402 schema file `db/s
 | focus_area | SELECT | Q2, Q3, Q7, app-focus-areas |
 | program, province | SELECT | Q2, Q3 |
 | project | SELECT | Q2, Q3, Q10, Q15 |
-| metric_type, entry_metric | SELECT | Q1, Q2, Q15 |
-| entry_type | SELECT | Q10 |
+| metric_type | SELECT | Q1, Q2, Q15, field form |
+| entry_metric | SELECT, INSERT, DELETE | Q1, Q2, Q15 (read); field sync inserts an entry's metrics and deletes them only to replace them with a newer version (approved 2026-12-01) |
+| entry_type | SELECT | Q10, field form |
 | result_baseline | SELECT | Q1 |
 | photo, photo_consent | SELECT | Q4 |
 | content_item, content_version | SELECT | Q5 |
@@ -44,7 +45,7 @@ Defined in `db/app-role.sql` only. Since 2026-12-01 the IS 402 schema file `db/s
 | app_user | SELECT on `user_id`, `display_name`, `email`, `password_hash`, `role`, `is_active`, `mfa_enabled_at` only; no UPDATE | Q7, Q10, Q16 (names); `app-login-user` (sign-in), `app-session-user` (re-read every staff request). MFA secret stays unreadable; passwords are set by `scripts/set-dev-passwords.js` as the schema owner, never by the app |
 | contact | SELECT, INSERT, UPDATE | Q6 (upsert), Q7, Q8, Q16 |
 | field_entry | SELECT, INSERT, UPDATE | Q9 (sync), Q11 (approve), reads in Q1/Q2/Q4/Q8/Q10/Q15 |
-| consent | SELECT, UPDATE | Q12 (withdraw), Q4 |
+| consent | SELECT, INSERT, UPDATE | Q12 (withdraw), Q4, review queue; field sync inserts story consent (never deletes) |
 | audit_log | INSERT only | Q11, Q16 (append-only; the app cannot read or change it) |
 | sequences `contact_contact_id_seq`, `audit_log_audit_id_seq` | USAGE | Q6, Q11, Q16 |
 
@@ -53,15 +54,20 @@ Tested 2026-11-30 on PostgreSQL 16 as `srca_web_local`: all 17 queries run; re-t
 ## Caching and compression
 
 - Text responses (HTML, CSS, JS, JSON, webmanifest) are compressed by the `compression` middleware in the app (brotli or gzip). Responses under 1 KB are sent as is (compressing them costs more than it saves). This does not depend on Beanstalk's nginx settings.
+- The field app has its own service worker (`/field/sw.js`, scope `/field`, served `no-cache` with `Service-Worker-Allowed: /field`). It caches only the app shell (field pages, CSS, JS, icons, `offline.html`) and never `/field/api/*`. Bump `VERSION` in `sw.js` whenever a cached file changes. Explained for the pitch in `docs/field-offline-explained.md`; acceptance test in `docs/field-offline-test.md`.
 - `Cache-Control` per kind of file: `/fonts/*` 1 year `immutable` (new font = new file name); `/field/*` 1 day (the field app keeps its assets; the service worker will precache them); everything else (`/css`, `/js`, favicon) 5 minutes then revalidate, so a brand change in `tokens.css` is live within minutes of a deploy.
 
 ## Field app budget
 
-The field app (`/field`) must stay under 1 MB on first load and work on slow 3G. Check with the app running: `npm run budget` (exits non-zero over budget or if any third-party asset appears). Measured 2026-11-30: 5,301 bytes. The field layout must not load `fonts.css`, `site.css`, `nav.js`, images, or anything from another host.
+The field app (`/field`) must stay under 1 MB on first load and work on slow 3G. Check with the app running: `npm run budget` (exits non-zero over budget or if any third-party asset appears). The script signs in first (`BUDGET_EMAIL`, default the seed viewer; password from `BUDGET_PASSWORD` or `DEV_SEED_PASSWORD`, never a file) and measures `/field` and `/field/new` together. Measured 2026-12-01 (offline pass): 28,238 bytes for both pages, CSS, the four field scripts, the service worker and the offline page; the service worker also saves the two install icons (31 KB) on that first visit, about 59 KB in all. The field layout must not load `fonts.css`, `site.css`, `nav.js`, images, or anything from another host.
 
 ## CSRF and the offline field app
 
-Forms carry a hidden `_csrf` token from the session; the field sync POST sends the same token in an `X-CSRF-Token` header instead. Because sync only ever runs when the phone is online, the field app will fetch a fresh token from a small `no-store` endpoint immediately before each sync batch (never from the cached `/field` page), so a page cached for days can never send a stale token.
+Forms carry a hidden `_csrf` token from the session; the field sync POST sends the same token in an `X-CSRF-Token` header instead. Because sync only ever runs when the phone is online, the field app fetches a fresh token from `GET /field/api/token` (`no-store`) immediately before each sync (never from the cached page), so a page cached for days can never send a stale token. A CSRF failure on `/field/api/*` answers JSON `{"status":"csrf"}` and the client refetches once.
+
+## Field sync API (`POST /field/api/sync`)
+
+One entry per request, JSON, max 32 KB, `X-CSRF-Token` header. The phone makes the entry UUID, so the call is idempotent and the offline queue can replay it: new UUID = insert; same UUID with a newer `recorded_at` = replace (Q9, newer wins) and back to pending; same or older = no change. Every one of those answers `200 {"status":"synced","entry_id","applied","outcome","review_status"}`. `400 invalid` + `errors` (do not retry unchanged), `401 signed_out`, `403 forbidden` (another user's UUID), `500 error` (retry later). `recorded_by` always comes from the session. Rules: `src/fieldEntry.js`.
 
 ## Adding the impact map later (CSP)
 

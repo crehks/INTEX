@@ -29,6 +29,9 @@ function verifyToken(req, res, next) {
   if (!UNSAFE.has(req.method)) return next();
   const sent = (req.body && req.body._csrf) || req.get('x-csrf-token');
   if (tokensMatch(req.session && req.session.csrf, sent)) return next();
+  // The field app's fetch() reads JSON, not an HTML page; "csrf" tells it to fetch a
+  // fresh token from /field/api/token and retry once.
+  if (req.path.startsWith('/field/api/')) return res.status(403).json({ status: 'csrf', message: 'Security token expired. Fetch a new one and retry.' });
   return res.status(403).render('error', {
     title: 'Form expired',
     message: 'This form could not be sent because it was open too long or came from another site. Go back, reload the page and try again.',

@@ -34,7 +34,11 @@ GRANT SELECT ON project TO srca_web;             -- Q2, Q3, Q10, Q15
 GRANT SELECT ON province TO srca_web;            -- Q3
 GRANT SELECT ON metric_type TO srca_web;         -- Q1, Q2, Q15
 GRANT SELECT ON entry_type TO srca_web;          -- Q10
-GRANT SELECT ON entry_metric TO srca_web;        -- Q1, Q2, Q15
+GRANT SELECT ON entry_metric TO srca_web;        -- Q1, Q2, Q15, review queue
+-- Field sync (approved by Cameron 2026-12-01): INSERT the entry's metrics, and DELETE them
+-- only to replace them when a newer version of the same entry arrives. The ONLY DELETE
+-- the app has anywhere.
+GRANT INSERT, DELETE ON entry_metric TO srca_web;
 GRANT SELECT ON result_baseline TO srca_web;     -- Q1
 GRANT SELECT ON photo, photo_consent TO srca_web;-- Q4
 GRANT SELECT ON content_item, content_version TO srca_web; -- Q5
@@ -61,6 +65,8 @@ GRANT SELECT, INSERT, UPDATE ON contact TO srca_web;
 GRANT SELECT, INSERT, UPDATE ON field_entry TO srca_web;
 -- Q12: withdraw consent (UPDATE with a WHERE, so SELECT is needed too); Q4 reads it.
 GRANT SELECT, UPDATE ON consent TO srca_web;
+-- Field sync: consent rows for people in a story. Never deleted (withdrawal is Q12, an UPDATE).
+GRANT INSERT ON consent TO srca_web;
 -- Q11, Q16: append-only audit trail. INSERT only: no SELECT, UPDATE or DELETE.
 GRANT INSERT ON audit_log TO srca_web;
 

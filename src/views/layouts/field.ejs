@@ -16,9 +16,8 @@
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/field.css">
   <%#
-    Service worker and offline sync come later (Tue evening): /field/sw.js will be
-    registered here with scope /field, plus an IndexedDB queue for unsent entries.
-    Not built in pass 1 on purpose.
+    Offline: each field page loads /js/field-queue.js, which registers the service
+    worker /field/sw.js (scope /field) and runs the IndexedDB entry queue.
   %>
 </head>
 <body class="field">

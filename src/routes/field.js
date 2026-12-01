@@ -3,32 +3,162 @@
 // layout (views/layouts/field.ejs) instead of the public site's, because it behaves
 // like an app screen on a low-cost Android phone, not like a web page.
 //
-// Pass 1: a placeholder app screen plus the web app manifest. Later steps own:
-//   Tue midday  - online entry form posting to the server -> review queue (Q10/Q11)
-//   Tue evening - service worker, IndexedDB queue, offline save and sync (Q9, newer wins)
-//   Wed (gated) - one compressed photo per entry, uploaded after the entry syncs
+// Offline-first (PWA pass): the two pages below are an "app shell" that holds NO
+// personal data, so the service worker (public/field/sw.js) can keep a copy on the
+// phone and open them with no signal. Entries live in the phone's IndexedDB queue
+// (public/js/field-queue.js) and are sent here one at a time by POST /field/api/sync.
+// Anything personal or live (session check, CSRF token, review status) comes only from
+// /field/api/*, which the service worker never caches.
 const express = require('express');
+const queries = require('../db');
 const { requireLogin, requireRole } = require('../middleware/auth');
+const { METRICS_BY_TYPE, METRIC_REQUIRED, WHOLE_NUMBER_UNITS, validateEntry } = require('../fieldEntry');
 
 const router = express.Router();
 
 // Field staff are viewers, so every staff role may use the field app: viewer or higher.
-// Static files under /field/ (manifest and icons now, the service worker later) are
-// served by express.static in app.js before this router runs, so they stay public.
-// Signed-out visitors are sent to /admin/login and brought back here afterwards.
+// Static files under /field/ (manifest, icons, service worker, offline page) are served
+// by express.static in app.js before this router runs, so they stay public.
+// Signed-out visitors are sent to /admin/login and brought back here afterwards;
+// JSON callers get a 401 instead (requireLogin).
 router.use('/field', requireLogin, requireRole('viewer'));
 
+// Projects, entry types and metric types, read fresh from the database. Used both to
+// build the form and to validate what comes back, so the two can never disagree.
+async function loadLookups() {
+  const [projects, entryTypes, metricTypes] = await Promise.all([
+    queries.run('app-field-projects'),
+    queries.run('app-field-entry-types'),
+    queries.run('app-field-metric-types'),
+  ]);
+  return { projects, entryTypes, metricTypes };
+}
+
+// The shell pages may be kept by the service worker, but never by shared caches
+// (proxies), and the browser must check with the server when online.
+const shellHeaders = (res) => res.set('Cache-Control', 'private, no-cache');
+
+// Home screen: the entry list is drawn by field-home.js from the phone's queue plus
+// GET /field/api/my-entries, so this HTML is the same for every user.
 router.get('/field', (req, res) => {
+  shellHeaders(res);
   res.render('field/index', { layout: 'layouts/field', title: 'Field app' });
 });
 
-// Field sync endpoint (stub until Tue evening). The only route that parses JSON.
-// 32 KB fits one entry with its metrics and note many times over; photos never come
-// through here (they upload separately, after the entry syncs). CSRF is checked
-// app-wide from the X-CSRF-Token header (see middleware/csrf.js and docs/README.md
-// for how the offline app gets a fresh token).
-router.post('/field/api/sync', express.json({ limit: '32kb' }), (req, res) => {
-  res.status(501).json({ status: 'not_implemented' });
+// The entry form. Projects and types are organisation data (not personal), baked into
+// the page so the form works offline with the last list the phone saw.
+router.get('/field/new', async (req, res, next) => {
+  try {
+    const lookups = await loadLookups();
+    // Rules handed to the browser script as JSON (in a non-executing <script
+    // type="application/json"> block, which the strict CSP allows), so the form shows
+    // the same metrics per type that the server will accept.
+    const rules = {
+      metricsByType: Object.fromEntries(lookups.entryTypes.map((t) => [t.entry_type_id, (METRICS_BY_TYPE[t.code] || [])
+        .map((code) => lookups.metricTypes.find((m) => m.code === code))
+        .filter(Boolean)
+        .map((m) => m.metric_type_id)])),
+      metricRequired: lookups.entryTypes.filter((t) => METRIC_REQUIRED.has(t.code)).map((t) => t.entry_type_id),
+      storyTypeId: (lookups.entryTypes.find((t) => t.code === 'story') || {}).entry_type_id,
+      wholeNumberMetrics: lookups.metricTypes.filter((m) => WHOLE_NUMBER_UNITS.has(m.unit)).map((m) => m.metric_type_id),
+    };
+    shellHeaders(res);
+    res.render('field/new', { layout: 'layouts/field', title: 'Record an entry', ...lookups, rules });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Who is signed in, plus a fresh CSRF token. Called right before each sync batch, so a
+// page cached for days still sends the session's CURRENT token. no-store: never cached
+// by the browser, and the service worker never intercepts /field/api/*.
+// A dead session answers 401 here (requireLogin), which the app shows as "sign in again".
+router.get('/field/api/token', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ token: res.locals.csrfToken(), user_id: req.user.user_id, display_name: req.user.display_name });
+});
+
+// The signed-in worker's 10 newest entries with review status (approved, returned with
+// a note). Live data: online only, never cached.
+router.get('/field/api/my-entries', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    res.json({ entries: await queries.run('app-field-my-entries', [req.user.user_id]) });
+  } catch (err) {
+    console.error('[field/my-entries]', err);
+    res.status(500).json({ status: 'error' });
+  }
+});
+
+// Every sync reply is JSON and never cached.
+function reply(res, code, body) {
+  res.set('Cache-Control', 'no-store');
+  return res.status(code).json(body);
+}
+
+/**
+ * POST /field/api/sync: save ONE entry. Idempotent, so the offline queue can safely
+ * replay it any number of times:
+ *  - new UUID              -> inserted, pending review
+ *  - same UUID, newer copy -> replaces the stored entry and its metrics, back to pending
+ *  - same UUID, same/older -> nothing changes (a retry, or a stale copy from another tab)
+ * Each case returns 200 with status "synced", so the phone can mark it sent.
+ * CSRF: X-CSRF-Token header, checked app-wide (middleware/csrf.js).
+ * Body: one entry as JSON, max 32 KB (photos never come through here).
+ */
+router.post('/field/api/sync', express.json({ limit: '32kb' }), async (req, res) => {
+  try {
+    const lookups = await loadLookups();
+    const { errors, entry } = validateEntry(req.body, lookups);
+    if (errors) return reply(res, 400, { status: 'invalid', errors });
+
+    // recorded_by is the signed-in user, never a value from the request.
+    const userId = req.user.user_id;
+
+    const result = await queries.withTransaction(async (client) => {
+      // One person can never overwrite another's entry by sending its UUID.
+      const { rows: owner } = await queries.runOn(client, 'app-field-entry-owner', [entry.entry_id]);
+      if (owner.length && owner[0].recorded_by !== userId) return { forbidden: true };
+
+      // Q9: newer-wins upsert. rowCount 0 = this copy is not newer than the stored one.
+      const q9 = await queries.runOn(client, 'q09', [
+        entry.entry_id, entry.project_id, entry.entry_type_id, entry.entry_date, userId, entry.device_id,
+        entry.latitude, entry.longitude, entry.note, entry.recorded_at,
+      ]);
+      if (q9.rowCount === 0) return { applied: false, reviewStatus: owner.length ? owner[0].review_status : 'pending' };
+
+      // Replace this entry's metrics with the newer version's, in the same transaction.
+      await queries.runOn(client, 'app-entry-metrics-delete', [entry.entry_id]);
+      for (const m of entry.metrics) {
+        await queries.runOn(client, 'app-entry-metric-insert', [entry.entry_id, m.metric_type_id, m.value]);
+      }
+
+      // Consent is a record of what a person agreed to, so it is added, never replaced:
+      // only people not already on the entry are inserted.
+      const { rows: existing } = await queries.runOn(client, 'app-entry-consent-names', [entry.entry_id]);
+      const have = new Set(existing.map((r) => r.person_name.toLowerCase()));
+      for (const c of entry.consents) {
+        if (have.has(c.person_name.toLowerCase())) continue;
+        await queries.runOn(client, 'app-entry-consent-insert', [entry.entry_id, c.person_name, c.is_minor, c.guardian_name, entry.recorded_at]);
+      }
+      return { applied: true, created: owner.length === 0 };
+    });
+
+    if (result.forbidden) {
+      return reply(res, 403, { status: 'forbidden', message: 'This entry belongs to another staff member and was not changed.' });
+    }
+    return reply(res, 200, {
+      status: 'synced',
+      entry_id: entry.entry_id,
+      applied: result.applied,
+      outcome: !result.applied ? 'already_current' : result.created ? 'created' : 'updated',
+      review_status: result.applied ? 'pending' : result.reviewStatus,
+    });
+  } catch (err) {
+    // The phone keeps the entry and retries later; the details go to the server log only.
+    console.error('[field/sync]', err);
+    return reply(res, 500, { status: 'error', message: 'The server could not save this entry. It will try again.' });
+  }
 });
 
 module.exports = router;

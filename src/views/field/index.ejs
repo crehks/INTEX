@@ -1,40 +1,45 @@
 <%#
-  Field app home screen (placeholder). Laid out like an app: a top bar with sync
-  status, the entry list, and one primary action pinned at the bottom within thumb
-  reach. The real list, form and sync arrive in later steps (see routes/field.js).
+  Field app home. This HTML holds no personal data (the service worker keeps a copy so
+  it opens with no signal); field-home.js fills the lists:
+   - "On this phone": the IndexedDB queue, with a state badge per entry
+     (Saved on phone / Sending / Sent / Will retry / Needs a fix) and Edit.
+   - "Review status": the server's answer when online (pending / approved / returned
+     with the reviewer's note), from GET /field/api/my-entries.
 %>
-<header class="app-bar">
-  <div class="app-bar__inner">
-    <%# Text, not the logo image: the teal shell would vanish on the teal bar, and text costs no bytes. %>
-    <a class="app-bar__brand" href="/field">SR&amp;C <span>Field</span></a>
-    <%# role="status": once sync is built, screen readers will hear "Sent" or "Waiting for signal". %>
-    <p class="sync-status" role="status">
-      <span class="sync-status__dot" aria-hidden="true"></span>
-      Sync not set up yet
-    </p>
-  </div>
-</header>
+<%- include('_status') %>
 
 <main id="main" class="app-main" tabindex="-1">
   <div class="app-main__inner">
     <div class="app-main__primary">
       <h1>My entries</h1>
-      <p class="app-lede">Record visits, people served, business numbers and stories, even with no signal.</p>
+      <p class="app-lede">Entries save on this phone first, then send themselves when there is signal. A reviewer checks each one before it reaches the public site.</p>
 
-      <%# Empty state explains what will happen here instead of showing a blank list. %>
-      <section class="empty-state" aria-labelledby="empty-title">
-        <h2 id="empty-title">No entries on this phone yet</h2>
-        <p>Recording entries is coming in the next build. Entries you save here will wait on the phone and send themselves when you have signal again.</p>
+      <p id="saved-banner" class="form-banner form-banner--ok" role="status" tabindex="-1" hidden></p>
+
+      <section aria-labelledby="phone-title" class="entry-section">
+        <h2 id="phone-title">On this phone</h2>
+        <p id="others-note" class="entry-section__note" hidden></p>
+        <div id="phone-empty" class="empty-state" hidden>
+          <h3>No entries on this phone</h3>
+          <p>Tap "Record an entry". It saves here even with no signal.</p>
+        </div>
+        <ul class="entry-list" id="phone-list" aria-label="Entries on this phone"></ul>
+      </section>
+
+      <section aria-labelledby="review-title" class="entry-section">
+        <h2 id="review-title">Review status</h2>
+        <p id="review-note" class="entry-section__note">Checking with the server…</p>
+        <ul class="entry-list" id="review-list" aria-label="Your 10 newest entries on the server"></ul>
       </section>
     </div>
 
     <aside class="app-panel" aria-labelledby="panel-title">
-      <h2 id="panel-title">What this app will do</h2>
+      <h2 id="panel-title">How it works with no signal</h2>
       <ul>
-        <li>Save an entry with no signal; it waits safely on the phone.</li>
-        <li>Send entries automatically when signal returns, without duplicates.</li>
-        <li>Show when each entry has arrived and when a reviewer approves it.</li>
-        <li>Record consent before any photo or story is shared.</li>
+        <li>Every entry is saved on the phone first.</li>
+        <li>It sends itself when signal returns, or tap "Sync now".</li>
+        <li>Sending twice never makes a duplicate.</li>
+        <li>An entry leaves "waiting" only when the server has it.</li>
       </ul>
     </aside>
   </div>
@@ -43,9 +48,10 @@
 <%# Pinned to the bottom of the screen (field.css) so the main action stays within thumb reach on a phone. %>
 <nav class="action-bar" aria-label="Field actions">
   <div class="action-bar__inner">
-    <%# Disabled until the entry form exists; the note says why, so it is not a dead end. %>
-    <button class="action-bar__primary" type="button" disabled aria-describedby="record-note">Record an entry</button>
-    <p id="record-note" class="action-bar__note">Coming in the next build</p>
-    <a class="action-bar__link" href="/">Public site</a>
+    <a class="action-bar__primary" href="/field/new">Record an entry</a>
   </div>
 </nav>
+
+<script src="/js/field-sync.js" defer></script>
+<script src="/js/field-queue.js" defer></script>
+<script src="/js/field-home.js" defer></script>

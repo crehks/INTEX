@@ -7,6 +7,7 @@ const queries = require('../db');
 const { verifyPassword } = require('../password');
 const { requireLogin, requireRole, safeReturnPath } = require('../middleware/auth');
 const { loginLimiter } = require('../middleware/rateLimit');
+const { isUuid } = require('../fieldEntry');
 
 const router = express.Router();
 
@@ -138,10 +139,81 @@ const placeholder = (title, intro) => (req, res) => res.render('admin/placeholde
   layout: 'layouts/admin', title, intro,
 });
 
-router.get('/admin/review', requireRole('editor'), placeholder(
-  'Review queue',
-  'Approve or return field entries recorded by field staff. Built in the next pass.',
-));
+// ---------- Review queue (editor and admin) ----------
+// Only approved entries count on the public site (Q1 reads review_status = 'approved'),
+// so this page is the gate between a field worker's phone and the Home page numbers.
+
+// One-time messages after approve/return. Post/redirect/get: the action redirects back to
+// the queue and the message rides in the session, so a reload never repeats the action.
+function setFlash(req, kind, message) { req.session.flash = { kind, message }; }
+function takeFlash(req) { const f = req.session.flash || null; delete req.session.flash; return f; }
+
+// The schema's CHECK field_entry_ck2 (reviewed_by <> recorded_by) is the real rule; the
+// database refuses the update and we turn that error into a sentence, never a stack trace.
+const isOwnEntryViolation = (err) => err && err.code === '23514' && err.constraint === 'field_entry_ck2';
+const OWN_ENTRY_MESSAGE = 'You recorded this entry, so another editor or admin has to review it. Nothing was changed.';
+
+router.get('/admin/review', requireRole('editor'), async (req, res, next) => {
+  try {
+    const [entries, metrics, consents] = await Promise.all([
+      queries.run('q10'), // Q10: pending entries, oldest first
+      queries.run('app-review-metrics'),
+      queries.run('app-review-consents'),
+    ]);
+    // Attach each entry's metric values and consent rows (two small queries plus a
+    // grouping here, instead of one wide query that repeats every entry per metric).
+    const byEntry = (rows) => rows.reduce((map, r) => {
+      (map[r.entry_id] = map[r.entry_id] || []).push(r);
+      return map;
+    }, {});
+    const metricMap = byEntry(metrics);
+    const consentMap = byEntry(consents);
+    const queue = entries.map((e) => ({ ...e, metrics: metricMap[e.entry_id] || [], consents: consentMap[e.entry_id] || [] }));
+    res.render('admin/review', {
+      layout: 'layouts/admin', title: 'Review queue', queue, flash: takeFlash(req),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Approve: Q11 (the update and its audit_log row in one statement). CSRF is checked
+// app-wide from the hidden _csrf field in the form.
+router.post('/admin/review/:id/approve', requireRole('editor'), async (req, res, next) => {
+  const id = req.params.id;
+  if (!isUuid(id)) { setFlash(req, 'error', 'That entry could not be found.'); return res.redirect('/admin/review'); }
+  try {
+    const rows = await queries.run('q11', [id, req.user.user_id]);
+    // No row back = missing, or someone else already reviewed it (two reviewers at once).
+    if (rows.length) setFlash(req, 'ok', 'Entry approved. It now counts toward the public results.');
+    else setFlash(req, 'error', 'That entry was already reviewed by someone else, or no longer exists. Nothing was changed.');
+  } catch (err) {
+    if (!isOwnEntryViolation(err)) return next(err);
+    setFlash(req, 'error', OWN_ENTRY_MESSAGE);
+  }
+  return res.redirect('/admin/review');
+});
+
+// Return (reject) with a note the field worker will see on their phone.
+router.post('/admin/review/:id/reject', requireRole('editor'), async (req, res, next) => {
+  const id = req.params.id;
+  const note = typeof req.body.review_note === 'string' ? req.body.review_note.trim() : '';
+  if (!isUuid(id)) { setFlash(req, 'error', 'That entry could not be found.'); return res.redirect('/admin/review'); }
+  if (note.length < 5 || note.length > 500) {
+    setFlash(req, 'error', 'To return an entry, write a short note (5 to 500 characters) telling the field worker what to fix.');
+    return res.redirect(`/admin/review#entry-${id}`);
+  }
+  try {
+    const rows = await queries.run('app-reject-entry', [id, req.user.user_id, note]);
+    if (rows.length) setFlash(req, 'ok', 'Entry returned with your note. It will not appear on the public site.');
+    else setFlash(req, 'error', 'That entry was already reviewed by someone else, or no longer exists. Nothing was changed.');
+  } catch (err) {
+    if (!isOwnEntryViolation(err)) return next(err);
+    setFlash(req, 'error', OWN_ENTRY_MESSAGE);
+  }
+  return res.redirect('/admin/review');
+});
+
 router.get('/admin/export', requireRole('admin'), placeholder(
   'CRM export',
   'Download contacts and inquiries as a CSV file. Built in a later pass.',

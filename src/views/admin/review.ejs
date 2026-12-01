@@ -1,0 +1,90 @@
+<%#
+  Review queue: every pending field entry (Q10), oldest first, with its numbers, note,
+  GPS and consent, and the two decisions a reviewer makes. No JavaScript: approve and
+  return are ordinary form POSTs with the session's CSRF token, and "Return" opens with
+  <details> so its note box only takes space when it is needed.
+  An entry the reviewer recorded themself shows a note instead of the buttons (the
+  database CHECK would refuse it anyway; routes/admin.js turns that into a message).
+%>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+  const num = (v) => Number(v).toLocaleString('en', { maximumFractionDigits: 2 });
+%>
+<div class="wrap page review">
+  <h1>Review queue</h1>
+  <p class="page__intro">Field entries waiting for a decision, oldest first. Approved entries count toward the public results; returned entries go back to the field worker with your note.</p>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <% if (queue.length === 0) { %>
+    <div class="notice" role="note">
+      <p class="notice__title">Nothing to review</p>
+      <p>Every field entry has a decision. New entries appear here as soon as a phone sends them.</p>
+    </div>
+  <% } else { %>
+    <p class="review__count"><%= queue.length %> <%= queue.length === 1 ? 'entry' : 'entries' %> waiting</p>
+    <ol class="review__list">
+      <% queue.forEach((e) => { const own = e.recorded_by_id === currentUser.user_id; %>
+        <li class="review-card" id="entry-<%= e.entry_id %>">
+          <h2 class="review-card__title"><%= e.type %>: <%= e.project %></h2>
+          <dl class="review-card__facts">
+            <div><dt>Recorded by</dt><dd><%= e.recorded_by %><%= own ? ' (you)' : '' %></dd></div>
+            <div><dt>Date of visit</dt><dd><%= day(e.entry_date) %></dd></div>
+            <div><dt>Saved on the phone</dt><dd><%= when(e.recorded_at) %></dd></div>
+            <div><dt>Arrived</dt><dd><%= e.synced_at ? when(e.synced_at) : 'Not yet' %></dd></div>
+            <div><dt>GPS</dt><dd><%= Number(e.latitude).toFixed(5) %>, <%= Number(e.longitude).toFixed(5) %></dd></div>
+          </dl>
+
+          <h3 class="review-card__sub">Numbers</h3>
+          <% if (e.metrics.length) { %>
+            <ul class="review-card__metrics">
+              <% e.metrics.forEach((m) => { %><li><%= m.label %>: <strong><%= num(m.value) %></strong> <%= m.unit %></li><% }) %>
+            </ul>
+          <% } else { %>
+            <p class="review-card__none">No numbers on this entry.</p>
+          <% } %>
+
+          <h3 class="review-card__sub">Note</h3>
+          <p class="review-card__note"><%= e.note || 'No note.' %></p>
+
+          <% if (e.consents.length || e.type === 'Story') { %>
+            <h3 class="review-card__sub">Consent</h3>
+            <% if (e.consents.length) { %>
+              <ul class="review-card__consents">
+                <% e.consents.forEach((c) => { %>
+                  <li><%= c.person_name %><%= c.is_minor ? ` (under 18, guardian: ${c.guardian_name})` : '' %>, agreed <%= when(c.consented_at) %><%= c.withdrawn_at ? ', WITHDRAWN' : '' %></li>
+                <% }) %>
+              </ul>
+            <% } else { %>
+              <p class="review-card__none">No consent recorded. Do not approve a story without it.</p>
+            <% } %>
+          <% } %>
+
+          <% if (own) { %>
+            <p class="review-card__own">You recorded this entry, so another editor or admin has to review it.</p>
+          <% } else { %>
+            <div class="review-card__actions">
+              <form method="post" action="/admin/review/<%= e.entry_id %>/approve">
+                <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                <button class="button" type="submit">Approve</button>
+              </form>
+              <details class="review-card__return">
+                <summary class="button button--quiet">Return with a note</summary>
+                <form method="post" action="/admin/review/<%= e.entry_id %>/reject" class="review-card__return-form">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <label class="field__label" for="note-<%= e.entry_id %>">What should the field worker fix?</label>
+                  <textarea class="field__input" id="note-<%= e.entry_id %>" name="review_note" rows="3" minlength="5" maxlength="500" required></textarea>
+                  <button class="button button--quiet" type="submit">Return entry</button>
+                </form>
+              </details>
+            </div>
+          <% } %>
+        </li>
+      <% }) %>
+    </ol>
+  <% } %>
+</div>

@@ -73,6 +73,14 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
   setHeaders(res, filePath) {
     const p = filePath.replace(/\\/g, '/');
     if (p.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
+    // The field service worker: always revalidated so a fix reaches phones on their next
+    // online visit, and allowed to control /field (its own folder is /field/, one level
+    // narrower than the app's URL /field, so the browser needs this header to permit it).
+    if (p.endsWith('/public/field/sw.js')) {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Service-Worker-Allowed', '/field');
+      return;
+    }
     if (p.includes('/public/fonts/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     else if (p.includes('/public/field/')) res.setHeader('Cache-Control', 'public, max-age=86400');
     else res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
@@ -125,6 +133,11 @@ app.use((req, res) => {
 // production, because they reveal file paths and code to anyone.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
+  // The field sync API always answers in JSON, including for a body that is not valid
+  // JSON or is too big, so the phone can show a message instead of parsing an HTML page.
+  if (req.path.startsWith('/field/api/') && (err.type === 'entity.parse.failed' || err.type === 'entity.too.large')) {
+    return res.status(err.status).json({ status: 'invalid', errors: { body: err.type === 'entity.too.large' ? 'The entry is too large.' : 'The entry is not valid JSON.' } });
+  }
   // A body over the size limit is the sender's mistake, not a server fault.
   if (err.type === 'entity.too.large') {
     return res.status(413).render('error', {

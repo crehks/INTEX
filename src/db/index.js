@@ -61,4 +61,20 @@ async function run(name, params = []) {
   });
 }
 
-module.exports = { run, names: Object.keys(queries) };
+/**
+ * Run a one-statement named query on a client the caller already holds inside
+ * db.withTransaction, and return the full pg result (rows AND rowCount). The field sync
+ * needs this: Q9, the metric rows and the consent rows must commit or roll back together,
+ * and rowCount is how it learns whether Q9 changed anything (0 = a retry or an older copy).
+ * @param {import('pg').PoolClient} client
+ * @param {string} name
+ * @param {Array} [params]
+ */
+async function runOn(client, name, params = []) {
+  const statements = queries[name];
+  if (!statements) throw new Error(`Unknown query "${name}"`);
+  if (statements.length !== 1) throw new Error(`Query "${name}" must be one statement to run on a client`);
+  return client.query(statements[0], params);
+}
+
+module.exports = { run, runOn, withTransaction: db.withTransaction, names: Object.keys(queries) };
