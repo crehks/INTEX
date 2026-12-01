@@ -15,6 +15,7 @@ const navItems = require('./nav');
 const adminNav = require('./adminNav');
 const { organization } = require('./content');
 const { hasRole } = require('./middleware/auth');
+const { ACCESS } = require('./access');
 
 const app = express();
 
@@ -112,6 +113,7 @@ app.use((req, res, next) => {
   // Staff pages: requireLogin replaces this with the user it re-read from the database.
   res.locals.currentUser = null;
   res.locals.hasRole = hasRole;
+  res.locals.ACCESS = ACCESS; // role rules for views (src/access.js), same values the routes enforce
   res.locals.adminNav = adminNav;
   next();
 });
