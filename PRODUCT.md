@@ -49,13 +49,13 @@ Public proof comes straight from field records. Every public number and story tr
 
 ## Brand Commitments
 
-SRCA has no visual identity yet. Sabrina Barlow owns the brand work (palette, free web fonts, logo set). Until then the build uses a temporary wordmark, with tokens in `tokens.css` so the brand can replace them without touching templates. Requirements from the brief: a full logo and a compact icon, each in color, one-color black, and one-color white; legible at favicon size and printable in one color on low-cost local printers; an accessible-contrast palette; free web fonts; photo-style guidance; SRCA owns all rights. Voice is respectful of the Solomon Islands and dignity-first, with no poverty-porn imagery.
+Sabrina Barlow owns the brand work. Chosen 2026-11-30: a shell logo mark (`public/img/logo-mark.png`; original in `INTEX/design/brand/`) and a four-color palette taken from it: deep #182020, teal #1f5c58, lagoon #7ed6d3, mist #f1f6f5. These are in `public/css/tokens.css`, which also holds a few derived tints and shades, each labelled as derived. Lagoon is never used as text on light backgrounds (1.6:1). Brand fonts are still open; headings use self-hosted Literata for now. Only a color PNG of the logo exists so far: the one-color, vector and full-lockup versions are still owed. Requirements from the brief: a full logo and a compact icon, each in color, one-color black, and one-color white; legible at favicon size and printable in one color on low-cost local printers; an accessible-contrast palette; free web fonts; photo-style guidance; SRCA owns all rights. Voice is respectful of the Solomon Islands and dignity-first, with no poverty-porn imagery.
 
 ## Evidence on Hand
 
 - Client program data (slides, Nov 2026): 105 WASH stations (450+ people served), 977 children in school, 110 local employees, 65 widows and single mothers receiving food support, 600+ microloans (historical). Context: about 840K population; about 9,000 young people enter the job market each year against about 2,100 formal jobs.
 - The client promised site copy and photos by EOD Mon 2026-11-30. Anything missing uses clearly marked placeholders.
-- None yet: testimonials, named beneficiary stories, logo, or real photos. Do not invent any of these.
+- None yet: testimonials, named beneficiary stories, or real photos. Do not invent any of these.
 
 ## Product Principles
 

@@ -14,7 +14,8 @@
   <div class="wrap site-header__inner">
     <div class="site-header__bar">
       <a class="wordmark" href="/" <%- currentPath === '/' ? 'aria-current="page"' : '' %>>
-        <span class="wordmark__mark">SR&amp;C</span>
+        <%# alt="" because the name beside it already labels the link; width/height stop layout shift. %>
+        <img class="wordmark__logo" src="/img/logo-mark.png" alt="" width="128" height="128">
         <span class="wordmark__name">Solomon Rise &amp; Care</span>
       </a>
       <button class="nav-toggle" type="button" aria-expanded="true" aria-controls="site-nav" data-nav-toggle>Menu</button>

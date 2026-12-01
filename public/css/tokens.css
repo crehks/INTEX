@@ -1,37 +1,41 @@
-/* SR&C design tokens: PLACEHOLDER BRAND.
-   SR&C has no visual identity yet. The team's brand (palette, free web fonts, logo)
-   arrives Tuesday and replaces the VALUES below. Templates and site.css/field.css use
-   only these variable NAMES, so swapping the brand never touches a template.
-
-   Placeholder direction: reef green and lagoon blue on a cool off-white, chosen to be
-   calm and dignified rather than "charity red" or startup-bright. Every text pair here
-   meets WCAG 2.2 AA (4.5:1 or better); measured ratios are noted beside each one.
+/* SR&C design tokens.
+   Brand palette (team decision, 2026-11-30, from Sabrina): four colors taken from the
+   shell logo (public/img/logo-mark.png):
+     #182020 deep  (logo shadow)   #1f5c58 teal (logo body)
+     #7ed6d3 lagoon (light accent) #f1f6f5 mist (background)
+   Values marked "derived" are tints/shades of those four, added because a working UI
+   needs more steps (borders, hover, quiet bands); they are not part of the brand sheet.
+   Templates and site.css/field.css use only these variable NAMES, so a brand change
+   never touches a template. Every text pair meets WCAG 2.2 AA (4.5:1 or better);
+   measured ratios are noted beside each one.
    The brand font files live in fonts.css (site layout only, never the field app). */
 
 :root {
   /* Color */
-  --color-surface: #f6f8f6;          /* page background */
+  --color-surface: #f1f6f5;          /* brand mist: page background */
   --color-surface-raised: #ffffff;   /* panels, form fields */
-  --color-surface-tint: #e4eee9;     /* quiet bands, placeholders */
-  --color-surface-deep: #0f3d35;     /* closing band; white text 12.1:1 */
-  --color-ink: #13262b;              /* body text: 14.7:1 on surface */
-  --color-ink-muted: #45585c;        /* secondary text: 7.0:1 on surface, 6.3:1 on tint */
-  --color-ink-inverse: #ffffff;
-  --color-ink-inverse-muted: #cfe3dc; /* secondary text on deep: 9.0:1 */
-  --color-primary: #0b6152;          /* buttons, wordmark: white on it 7.4:1 */
-  --color-primary-strong: #084a3f;   /* button hover/active */
-  --color-link: #1d4f91;             /* links: 7.6:1 on surface */
-  --color-link-hover: #133a6c;
-  --color-accent: #e8b13b;           /* sun: fills and underlines only, never text on light */
-  --color-rule: #c8d6cf;             /* hairlines between content */
-  --color-border-control: #66797a;   /* control borders: 4.3:1 (WCAG asks 3:1 for UI parts) */
+  --color-surface-tint: #dcefed;     /* derived (lagoon, light): quiet bands, placeholders */
+  --color-surface-deep: #182020;     /* brand deep: closing band; mist text 15.2:1 */
+  --color-ink: #182020;              /* brand deep: body text 15.2:1 on surface */
+  --color-ink-muted: #4a5c5b;        /* derived: secondary text 6.5:1 on surface, 5.9:1 on tint */
+  --color-ink-inverse: #f1f6f5;
+  --color-ink-inverse-muted: #b9e6e4; /* derived (lagoon, lighter): secondary text on deep 12.2:1 */
+  --color-primary: #1f5c58;          /* brand teal: buttons; white on it 7.7:1, it on surface 7.1:1 */
+  --color-primary-strong: #164541;   /* derived: button hover/active; white on it 10.7:1 */
+  --color-link: #1f5c58;             /* brand teal: 7.1:1 on surface; links stay underlined, so
+                                        they differ from body text by more than color alone */
+  --color-link-hover: #164541;
+  --color-accent: #7ed6d3;           /* brand lagoon: fills, underlines and text on deep only
+                                        (9.8:1 on deep); 1.6:1 on mist, so never text on light */
+  --color-rule: #c5dbd8;             /* derived: hairlines between content */
+  --color-border-control: #5f7473;   /* derived: control borders 4.6:1 (WCAG asks 3:1 for UI parts) */
   --color-success: #1e6b3a;
   --color-warning: #7a5000;
   --color-danger: #a4262c;
-  --color-selection: #f3d58f;
+  --color-selection: #7ed6d3;        /* brand lagoon behind deep text: 9.8:1 */
 
   /* Focus: a two-tone ring stays visible on light AND dark surfaces. */
-  --focus-ring-color: #1d4f91;
+  --focus-ring-color: #1f5c58;
   --focus-ring-halo: #ffffff;
   --focus-ring-width: 3px;
   --focus-ring-offset: 2px;
