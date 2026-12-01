@@ -5,10 +5,11 @@
 const express = require('express');
 const queries = require('../db');
 const { verifyPassword } = require('../password');
-const { requireLogin, requireRole, safeReturnPath } = require('../middleware/auth');
+const { requireLogin, requireRole, hasRole, safeReturnPath } = require('../middleware/auth');
 const { loginLimiter } = require('../middleware/rateLimit');
 const { isUuid } = require('../fieldEntry');
 const testAccounts = require('../testAccounts');
+const { ACCESS } = require('../access');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
 
 const router = express.Router();
@@ -152,8 +153,12 @@ router.use('/admin', requireLogin);
 // A failure only hides the counts, it never blocks the page.
 router.use('/admin', async (req, res, next) => {
   try {
-    const [pending, overdue] = await Promise.all([queries.run('q10'), queries.run('q08')]);
-    res.locals.navCounts = { pendingReview: pending.length, overdueInquiries: overdue.length };
+    // Only count what this person may open (src/access.js), so no number hints at data
+    // their role can't see.
+    const counts = {};
+    if (hasRole(req.user, ACCESS.reviewQueue)) counts.pendingReview = (await queries.run('q10')).length;
+    if (hasRole(req.user, ACCESS.inquiries)) counts.overdueInquiries = (await queries.run('q08')).length;
+    res.locals.navCounts = counts;
   } catch (err) {
     console.error('[admin] sidebar counts unavailable:', err.message);
     res.locals.navCounts = {};
@@ -163,7 +168,7 @@ router.use('/admin', async (req, res, next) => {
 
 // Dashboard. The IS 403 "meaningful metric for logged-in users": live counts from the
 // database, each tied to the job a reviewer does next.
-router.get('/admin', async (req, res, next) => {
+router.get('/admin', requireRole(ACCESS.dashboard), async (req, res, next) => {
   try {
     const [pendingRows, overdueRows, [approved]] = await Promise.all([
       queries.run('q10'), // Q10 review queue: entries waiting for review
@@ -215,7 +220,7 @@ function takeFlash(req) { const f = req.session.flash || null; delete req.sessio
 const isOwnEntryViolation = (err) => err && err.code === '23514' && err.constraint === 'field_entry_ck2';
 const OWN_ENTRY_MESSAGE = 'You recorded this entry, so another editor or admin has to review it. Nothing was changed.';
 
-router.get('/admin/review', requireRole('editor'), async (req, res, next) => {
+router.get('/admin/review', requireRole(ACCESS.reviewQueue), async (req, res, next) => {
   try {
     const [entries, metrics, consents] = await Promise.all([
       queries.run('q10'), // Q10: pending entries, oldest first
@@ -242,7 +247,7 @@ router.get('/admin/review', requireRole('editor'), async (req, res, next) => {
 
 // Approve: Q11 (the update and its audit_log row in one statement). CSRF is checked
 // app-wide from the hidden _csrf field in the form.
-router.post('/admin/review/:id/approve', requireRole('editor'), refuseTestAccount, async (req, res, next) => {
+router.post('/admin/review/:id/approve', requireRole(ACCESS.reviewQueue), refuseTestAccount, async (req, res, next) => {
   const id = req.params.id;
   if (!isUuid(id)) { setFlash(req, 'error', 'That entry could not be found.'); return res.redirect('/admin/review'); }
   try {
@@ -258,7 +263,7 @@ router.post('/admin/review/:id/approve', requireRole('editor'), refuseTestAccoun
 });
 
 // Return (reject) with a note the field worker will see on their phone.
-router.post('/admin/review/:id/reject', requireRole('editor'), refuseTestAccount, async (req, res, next) => {
+router.post('/admin/review/:id/reject', requireRole(ACCESS.reviewQueue), refuseTestAccount, async (req, res, next) => {
   const id = req.params.id;
   const note = typeof req.body.review_note === 'string' ? req.body.review_note.trim() : '';
   if (!isUuid(id)) { setFlash(req, 'error', 'That entry could not be found.'); return res.redirect('/admin/review'); }
@@ -277,30 +282,30 @@ router.post('/admin/review/:id/reject', requireRole('editor'), refuseTestAccount
   return res.redirect('/admin/review');
 });
 
-router.get('/admin/export', requireRole('admin'), placeholder(
+router.get('/admin/export', requireRole(ACCESS.crmExport), placeholder(
   'CRM export',
   'Download contacts and inquiries as a CSV file. Built in a later pass.',
 ));
-router.get('/admin/users', requireRole('admin'), placeholder(
+router.get('/admin/users', requireRole(ACCESS.staffAccounts), placeholder(
   'Staff accounts',
   'Add staff, change roles and deactivate accounts. Built in a later pass.',
 ));
 // Tabs from the team design notes (manage inquiries, the Lite CRM, publish updates and
 // results, photo/consent management). Behind their intended role rules now; the tools
 // themselves are later passes. Inquiries already save from the public form (POST /contact).
-router.get('/admin/inquiries', placeholder(
+router.get('/admin/inquiries', requireRole(ACCESS.inquiries), placeholder(
   'Inquiries',
   'Every message from the public inquiry form, newest first, with the 5-day reply flag, an owner, and the AI draft reply. New inquiries are already being saved; this list is built in a later pass.',
 ));
-router.get('/admin/crm', placeholder(
+router.get('/admin/crm', requireRole(ACCESS.crm), placeholder(
   'Lite CRM',
   'Partners, donors and everyone who has sent an inquiry: notes, extra contacts, an owner and a status from New to Partner/Donor. Built in a later pass.',
 ));
-router.get('/admin/updates', requireRole('editor'), placeholder(
+router.get('/admin/updates', requireRole(ACCESS.content), placeholder(
   'Updates and results',
   'Edit public pages, results, business profiles and stories as drafts, then publish them, with version history. Built in a later pass.',
 ));
-router.get('/admin/photos', requireRole('editor'), placeholder(
+router.get('/admin/photos', requireRole(ACCESS.photosConsent), placeholder(
   'Photos and consent',
   'Who agreed to each photo and story, and when. Withdraw an item to take it off the public site. Built in a later pass.',
 ));

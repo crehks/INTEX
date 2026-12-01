@@ -13,6 +13,7 @@ const express = require('express');
 const queries = require('../db');
 const { requireLogin, requireRole } = require('../middleware/auth');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
+const { ACCESS } = require('../access');
 const { METRICS_BY_TYPE, METRIC_REQUIRED, WHOLE_NUMBER_UNITS, validateEntry } = require('../fieldEntry');
 
 const router = express.Router();
@@ -22,7 +23,7 @@ const router = express.Router();
 // by express.static in app.js before this router runs, so they stay public.
 // Signed-out visitors are sent to /admin/login and brought back here afterwards;
 // JSON callers get a 401 instead (requireLogin).
-router.use('/field', requireLogin, requireRole('viewer'));
+router.use('/field', requireLogin, requireRole(ACCESS.fieldApp));
 
 // Projects, entry types and metric types, read fresh from the database. Used both to
 // build the form and to validate what comes back, so the two can never disagree.

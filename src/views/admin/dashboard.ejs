@@ -15,7 +15,9 @@
   const monthName = countedAt.toLocaleDateString('en-GB', { ...honiara, month: 'long' });
   const plural = (n, one, many) => (n === 1 ? one : many);
   const noDb = typeof dbDown !== 'undefined' && dbDown;
-  const waiting = noDb ? 0 : metrics.pendingReview + metrics.overdueInquiries;
+  // Role rules come from src/access.js (ACCESS), the same values the routes enforce.
+  const seesInquiries = hasRole(currentUser, ACCESS.inquiries);
+  const waiting = noDb ? 0 : metrics.pendingReview + (seesInquiries ? metrics.overdueInquiries : 0);
 %>
 <% if (noDb) { %>
 <div class="staff-page dashboard">
@@ -47,13 +49,15 @@
           <h3 class="alert__title"><%= plural(metrics.pendingReview, 'Field entry', 'Field entries') %> waiting for review</h3>
           <p class="alert__text">Approved entries count toward the public results on the home page.</p>
         </div>
-        <% if (hasRole(currentUser, 'editor')) { %>
+        <% if (hasRole(currentUser, ACCESS.reviewQueue)) { %>
           <a class="button alert__action" href="/admin/review">Open the review queue</a>
         <% } else { %>
           <p class="alert__note">An editor or admin reviews these.</p>
         <% } %>
       </li>
 
+      <%# Inquiries hold donors' and partners' personal details: editors and admins only (ACCESS.inquiries). %>
+      <% if (seesInquiries) { %>
       <li class="alert<%= metrics.overdueInquiries > 0 ? ' alert--late' : ' alert--clear' %>">
         <span class="alert__count" data-metric="overdue-inquiries"><%= metrics.overdueInquiries %></span>
         <div class="alert__body">
@@ -66,6 +70,7 @@
         </div>
         <a class="button button--quiet alert__action" href="/admin/inquiries">Inquiries</a>
       </li>
+      <% } %>
     </ul>
   </section>
 
