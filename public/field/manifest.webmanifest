@@ -1,0 +1,13 @@
+{
+  "name": "SR&C Field",
+  "short_name": "SR&C Field",
+  "description": "Record SR&C field work, even with no signal. Placeholder manifest: icons arrive with the brand, offline support with the service worker.",
+  "id": "/field",
+  "start_url": "/field",
+  "scope": "/field",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f8f6",
+  "theme_color": "#0b6152",
+  "icons": []
+}

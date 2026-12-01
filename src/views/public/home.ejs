@@ -1,0 +1,87 @@
+<%#
+  Home. Figures come only from Q1 (approved field entries + client baseline). Copy
+  marked "placeholder" waits for the client's own content and photos.
+%>
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div>
+      <h1 id="hero-title">Uplifting families across the Solomon Islands</h1>
+      <p class="hero__lead">Solomon Rise &amp; Care bridges the gap between need and opportunity, with dignity, faith and self-reliance. A local team in Honiara runs every program.</p>
+      <div class="hero__actions">
+        <a class="button" href="/our-work">See our work</a>
+        <a class="button button--quiet" href="/get-involved">Get involved</a>
+      </div>
+    </div>
+
+    <section class="ledger" aria-labelledby="results-title">
+      <h2 id="results-title">What the records show</h2>
+      <% if (resultsError) { %>
+        <p class="ledger__empty" role="status">Results can't be loaded right now. Please try again shortly.</p>
+      <% } else if (results.length === 0) { %>
+        <p class="ledger__empty">No approved results yet. Figures appear here once SR&amp;C staff approve field records.</p>
+      <% } else { %>
+        <p class="ledger__source">Counted from approved field records and SR&amp;C program data, as of <time datetime="<%= asOfIso %>"><%= asOf %></time>.</p>
+        <dl class="ledger__rows">
+          <% results.forEach((r) => { %>
+            <div class="ledger__row">
+              <dt><%= r.label %></dt>
+              <dd><%= r.value %></dd>
+            </div>
+          <% }) %>
+        </dl>
+      <% } %>
+    </section>
+  </div>
+</section>
+
+<div class="wrap">
+  <figure class="photo-placeholder" role="img" aria-label="Photo placeholder. A consented photo from an SR&amp;C project will go here.">
+    <figcaption>
+      <strong>Photo placeholder</strong>
+      A consented photo from an SR&amp;C project goes here once the client supplies it.
+    </figcaption>
+  </figure>
+</div>
+
+<section class="section" aria-labelledby="focus-title">
+  <div class="wrap">
+    <div class="section__head">
+      <h2 id="focus-title">Three focus areas</h2>
+      <p>Each one starts with a need that local leaders have seen in a family's home.</p>
+    </div>
+    <% if (focusAreas.length) { %>
+      <ul class="focus-list">
+        <% focusAreas.forEach((area) => { %>
+          <li class="focus-area">
+            <h3><%= area.name %></h3>
+            <p><%= area.summary %></p>
+            <%# Later: /our-work/<slug> once the focus area pages exist. %>
+            <a class="focus-area__link" href="/our-work">More about <%= area.name.toLowerCase() %></a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p>Focus areas can't be loaded right now.</p>
+    <% } %>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 id="how-title" class="section__head">How SR&amp;C works</h2>
+    <ul class="facts">
+      <li>Needs are identified locally, by community and Church leaders who know each family.</li>
+      <li>Local SR&amp;C crews build the water stations and repair homes, so the work itself creates jobs.</li>
+      <li>"A job first, then a business": a lesson from more than 600 microloans, most of which did not last.</li>
+    </ul>
+    <p class="placeholder-copy"><strong>Placeholder:</strong> SR&amp;C's story in its own words will replace this section when the client's website content arrives.</p>
+  </div>
+</section>
+
+<section class="closing" aria-labelledby="closing-title">
+  <div class="wrap">
+    <h2 id="closing-title">Want to work with SR&amp;C?</h2>
+    <p>Tell us how you would like to help. A member of our team will reply within five business days.</p>
+    <a class="button button--inverse" href="/get-involved">Start an inquiry</a>
+  </div>
+</section>

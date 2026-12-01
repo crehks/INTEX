@@ -1,0 +1,47 @@
+<%#
+  Field app home screen (placeholder). Laid out like an app: a top bar with sync
+  status, the entry list, and one primary action pinned at the bottom within thumb
+  reach. The real list, form and sync arrive in later steps (see routes/field.js).
+%>
+<header class="app-bar">
+  <div class="app-bar__inner">
+    <a class="app-bar__brand" href="/field">SR&amp;C <span>Field</span></a>
+    <p class="sync-status" role="status">
+      <span class="sync-status__dot" aria-hidden="true"></span>
+      Sync not set up yet
+    </p>
+  </div>
+</header>
+
+<main id="main" class="app-main" tabindex="-1">
+  <div class="app-main__inner">
+    <div class="app-main__primary">
+      <h1>My entries</h1>
+      <p class="app-lede">Record visits, people served, business numbers and stories, even with no signal.</p>
+
+      <section class="empty-state" aria-labelledby="empty-title">
+        <h2 id="empty-title">No entries on this phone yet</h2>
+        <p>Recording entries is coming in the next build. Entries you save here will wait on the phone and send themselves when you have signal again.</p>
+      </section>
+    </div>
+
+    <aside class="app-panel" aria-labelledby="panel-title">
+      <h2 id="panel-title">What this app will do</h2>
+      <ul>
+        <li>Save an entry with no signal; it waits safely on the phone.</li>
+        <li>Send entries automatically when signal returns, without duplicates.</li>
+        <li>Show when each entry has arrived and when a reviewer approves it.</li>
+        <li>Record consent before any photo or story is shared.</li>
+      </ul>
+    </aside>
+  </div>
+</main>
+
+<nav class="action-bar" aria-label="Field actions">
+  <div class="action-bar__inner">
+    <%# Disabled until the entry form exists; the note says why, so it is not a dead end. %>
+    <button class="action-bar__primary" type="button" disabled aria-describedby="record-note">Record an entry</button>
+    <p id="record-note" class="action-bar__note">Coming in the next build</p>
+    <a class="action-bar__link" href="/">Public site</a>
+  </div>
+</nav>

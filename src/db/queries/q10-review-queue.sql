@@ -1,0 +1,10 @@
+-- Copied verbatim from db/srca_queries.sql. Edit both or neither.
+-- Q10. Review queue: pending entries (including entries edited after an earlier review), oldest first.
+SELECT fe.entry_id, fe.entry_date, p.name AS project, et.label AS type, u.display_name AS recorded_by,
+       fe.review_status, fe.recorded_at, fe.synced_at
+FROM field_entry fe
+JOIN project p USING (project_id)
+JOIN entry_type et USING (entry_type_id)
+JOIN app_user u ON u.user_id = fe.recorded_by
+WHERE fe.review_status = 'pending'
+ORDER BY fe.recorded_at;

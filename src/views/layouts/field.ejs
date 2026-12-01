@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <%# viewport-fit=cover lets the installed app use the full screen; field.css pads for notches. %>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title><%= title %> | SR&amp;C</title>
+  <meta name="theme-color" content="#0b6152">
+  <link rel="manifest" href="/field/manifest.webmanifest">
+  <%# Field budget: tokens + one small stylesheet, system fonts, no images, no web font. %>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/field.css">
+  <%#
+    Service worker and offline sync come later (Tue evening): /field/sw.js will be
+    registered here with scope /field, plus an IndexedDB queue for unsent entries.
+    Not built in pass 1 on purpose.
+  %>
+</head>
+<body class="field">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <%- body %>
+</body>
+</html>

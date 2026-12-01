@@ -1,0 +1,57 @@
+// Central configuration. Every other module reads settings from here, never from
+// process.env directly, so a missing setting fails once, at startup, with a clear
+// message instead of surfacing later as a confusing runtime error.
+//
+// Locally the values come from .env (via dotenv). On Elastic Beanstalk they are
+// environment properties, and DB_PASSWORD is injected from AWS Secrets Manager.
+// dotenv never overrides a variable that is already set, so the same code works in both places.
+require('dotenv').config();
+
+const env = process.env;
+const useStubs = env.USE_STUBS === 'true';
+
+// Needed in every environment. SESSION_SECRET is required now, even though login
+// is built later, so the deployed environment is configured correctly from day one.
+const alwaysRequired = [
+  'NODE_ENV', 'SESSION_SECRET',
+  'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD',
+  'PUBLIC_BASE_URL', 'MAIL_FROM', 'AWS_REGION',
+];
+
+// Only needed once the real integrations are switched on (USE_STUBS=false).
+const requiredWithoutStubs = ['RESEND_API_KEY', 'S3_BUCKET', 'MFA_ENC_KEY'];
+
+const required = useStubs ? alwaysRequired : [...alwaysRequired, ...requiredWithoutStubs];
+const missing = required.filter((name) => !env[name] || env[name].trim() === '');
+
+if (missing.length > 0) {
+  // Names only: printing values could leak a secret into logs.
+  console.error(
+    `\n[config] Missing required environment variable(s): ${missing.join(', ')}\n` +
+    '[config] Locally: copy .env.example to .env and fill them in.\n' +
+    '[config] On AWS: set them as Elastic Beanstalk environment properties.\n'
+  );
+  process.exit(1);
+}
+
+module.exports = {
+  env: env.NODE_ENV,
+  isProduction: env.NODE_ENV === 'production',
+  port: Number(env.PORT) || 3000,
+  sessionSecret: env.SESSION_SECRET,
+  publicBaseUrl: env.PUBLIC_BASE_URL,
+  useStubs,
+  db: {
+    host: env.DB_HOST,
+    port: Number(env.DB_PORT),
+    database: env.DB_NAME,
+    user: env.DB_USER,
+    password: env.DB_PASSWORD,
+    ssl: env.DB_SSL === 'true',
+  },
+  mail: { from: env.MAIL_FROM, resendApiKey: env.RESEND_API_KEY },
+  storage: { bucket: env.S3_BUCKET, region: env.AWS_REGION },
+  mfa: { encKey: env.MFA_ENC_KEY },
+  // Optional: the AI assistant is a "Could"; a blank key means the stub/fallback is used.
+  ai: { apiKey: env.LLM_API_KEY || null },
+};

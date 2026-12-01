@@ -1,0 +1,178 @@
+/* Field web app styles. Built for a low-cost Android phone on slow 3G: system fonts
+   only (Literata is declared in tokens.css but never used here, so it never
+   downloads), no images, no framework. Mobile first; wider screens (a tablet at the
+   office) get a centered app column and a side panel. */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body.field {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+}
+
+::selection { background: var(--color-selection); color: var(--color-ink); }
+
+h1, h2 { margin: 0; line-height: var(--leading-snug); text-wrap: balance; }
+p { margin: 0; }
+a { color: var(--color-link); text-underline-offset: 0.2em; }
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 calc(var(--focus-ring-offset) + var(--focus-ring-width) + 2px) var(--focus-ring-halo);
+  border-radius: var(--radius-sm);
+}
+
+.skip-link {
+  position: absolute; left: var(--space-3); top: -100px; z-index: 10;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-raised); color: var(--color-link);
+  font-weight: var(--font-weight-bold);
+  border-radius: var(--radius-md);
+}
+.skip-link:focus { top: var(--space-3); }
+
+/* ---------- Top app bar ---------- */
+.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--color-primary);
+  color: var(--color-ink-inverse);
+  padding-top: env(safe-area-inset-top);
+}
+.app-bar :focus-visible { --focus-ring-color: var(--color-accent); --focus-ring-halo: var(--color-primary-strong); }
+.app-bar__inner, .app-main__inner, .action-bar__inner {
+  width: 100%;
+  max-width: 60rem;
+  margin-inline: auto;
+  padding-inline: var(--space-4);
+}
+.app-bar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 3.5rem;
+}
+.app-bar__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  color: var(--color-ink-inverse);
+  font-weight: 800;
+  font-size: var(--text-lg);
+  text-decoration: none;
+}
+.app-bar__brand span { font-weight: var(--font-weight-regular); margin-left: 0.3em; }
+
+.sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-ink-inverse-muted);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  color: var(--color-ink-inverse);
+  white-space: nowrap;
+}
+.sync-status__dot {
+  width: 0.6rem; height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* ---------- Main ---------- */
+.app-main { flex: 1; padding-block: var(--space-5) var(--space-6); }
+.app-main:focus { outline: none; }
+.app-main h1 { font-size: var(--text-2xl); }
+.app-lede { margin-top: var(--space-2); color: var(--color-ink-muted); }
+
+.empty-state {
+  margin-top: var(--space-5);
+  padding: var(--space-5) var(--space-4);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-md);
+}
+.empty-state h2 { font-size: var(--text-lg); }
+.empty-state p { margin-top: var(--space-2); color: var(--color-ink-muted); }
+
+.app-panel {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-rule);
+}
+.app-panel h2 { font-size: var(--text-base); }
+.app-panel ul { margin: var(--space-3) 0 0; padding-left: var(--space-5); color: var(--color-ink-muted); }
+.app-panel li + li { margin-top: var(--space-2); }
+
+/* ---------- Bottom action bar: primary action within thumb reach ---------- */
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-surface-raised);
+  border-top: 1px solid var(--color-rule);
+  padding-block: var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom));
+}
+.action-bar__inner {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.action-bar__primary {
+  min-height: 3rem;
+  padding-inline: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-ink-inverse);
+  font: inherit;
+  font-weight: var(--font-weight-bold);
+}
+/* Disabled is shown with a pattern of muted colors that still passes 4.5:1, not by
+   fading the text to an unreadable gray. */
+.action-bar__primary:disabled {
+  background: var(--color-surface-tint);
+  color: var(--color-ink-muted);
+  border: 1px dashed var(--color-border-control);
+  cursor: not-allowed;
+}
+.action-bar__note { grid-column: 1; font-size: var(--text-xs); color: var(--color-ink-muted); }
+.action-bar__link {
+  grid-column: 2; grid-row: 1;
+  display: inline-flex; align-items: center;
+  min-height: var(--tap-min);
+  padding-inline: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Scale up: tablet and desktop ---------- */
+@media (min-width: 48rem) {
+  .app-bar__inner, .app-main__inner, .action-bar__inner { padding-inline: var(--space-6); }
+  .app-main { padding-block: var(--space-7); }
+  .app-main h1 { font-size: var(--text-3xl); }
+  .action-bar__inner { grid-template-columns: auto 1fr auto; }
+  .action-bar__note { grid-column: 2; grid-row: 1; }
+  .action-bar__link { grid-column: 3; }
+}
+
+@media (min-width: 64rem) {
+  .app-main__inner { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--space-7); align-items: start; }
+  .app-panel { margin-top: 0; padding: var(--space-5); border: 1px solid var(--color-rule); border-radius: var(--radius-md); background: var(--color-surface-raised); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
