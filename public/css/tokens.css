@@ -45,7 +45,7 @@
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   --font-weight-regular: 400;
   --font-weight-medium: 550;
-  --font-weight-bold: 700;
+  --font-weight-bold: 600;
 
   /* Mobile-first scale (ratio ~1.2); larger steps are raised at min-width breakpoints. */
   --text-xs: 0.875rem;   /* 14px: fine print only */
@@ -76,9 +76,10 @@
 
   /* Shape and depth */
   --radius-sm: 4px;
-  --radius-md: 8px;
+  --radius-md: 8px;   /* controls: buttons, inputs */
+  --radius-lg: 12px;  /* cards and panels; inner controls (8) + 4 = nested radii add up */
   --radius-pill: 999px;
-  --shadow-raised: 0 1px 2px rgb(19 38 43 / 0.08), 0 4px 12px rgb(19 38 43 / 0.06);
+  --shadow-raised: 0 1px 2px rgb(24 32 32 / 0.08), 0 4px 12px rgb(24 32 32 / 0.06);
 
   /* Touch */
   --tap-min: 44px;       /* WCAG 2.2 target size; we exceed the 24px AA minimum */

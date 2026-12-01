@@ -26,7 +26,6 @@ h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: var(--font-weight-bold);
   line-height: var(--leading-tight);
-  letter-spacing: -0.01em;
   text-wrap: balance;
   margin: 0;
 }
@@ -45,7 +44,6 @@ a:hover { color: var(--color-link-hover); text-decoration-thickness: 2px; }
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
   box-shadow: 0 0 0 calc(var(--focus-ring-offset) + var(--focus-ring-width) + 2px) var(--focus-ring-halo);
-  border-radius: var(--radius-sm);
 }
 
 /* Anchored headings must not hide under anything when jumped to. */
@@ -216,7 +214,7 @@ main:focus { outline: none; }
   max-width: 40rem;
   background: var(--color-surface-tint);
   border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 .notice__title { font-weight: var(--font-weight-bold); margin-bottom: var(--space-1); }
 .notice p + p { margin-top: var(--space-2); }
@@ -236,8 +234,8 @@ main:focus { outline: none; }
 .hero__grid { display: grid; gap: var(--space-7); }
 .hero h1 {
   font-size: var(--text-4xl);
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.02em; /* tight tracking only on the large display headline */
   max-width: 16ch;
 }
 .hero__lead {
@@ -254,7 +252,7 @@ main:focus { outline: none; }
 .ledger {
   background: var(--color-surface-raised);
   border: 1px solid var(--color-rule);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   padding: var(--space-5) var(--space-4) var(--space-4);
   box-shadow: var(--shadow-raised);
 }
@@ -275,7 +273,7 @@ main:focus { outline: none; }
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-2xl);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   line-height: 1;
   font-variant-numeric: tabular-nums lining-nums;
   color: var(--color-primary);
@@ -302,8 +300,8 @@ main:focus { outline: none; }
   aspect-ratio: 4 / 3;
   padding: var(--space-5);
   background: var(--color-surface-tint);
-  border: 2px dashed var(--color-border-control);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-lg);
   text-align: center;
   color: var(--color-ink-muted);
 }
@@ -321,7 +319,7 @@ main:focus { outline: none; }
 
 /* Three areas separated by rules, not boxed into identical cards. */
 .focus-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.focus-area { padding-block: var(--space-5); border-top: 2px solid var(--color-ink); }
+.focus-area { padding-block: var(--space-5); border-top: 1px solid var(--color-ink); }
 .focus-area h3 { font-size: var(--text-xl); }
 .focus-area p { margin-top: var(--space-2); color: var(--color-ink-muted); }
 .focus-area__link {
@@ -368,7 +366,7 @@ main:focus { outline: none; }
   color: var(--color-ink-muted);
 }
 .site-footer__grid { display: grid; gap: var(--space-5); }
-.site-footer__name { font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; color: var(--color-ink); }
+.site-footer__name { font-family: var(--font-display); font-size: var(--text-lg); font-weight: var(--font-weight-bold); color: var(--color-ink); }
 .site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; }
 .site-footer a { display: inline-flex; align-items: center; min-height: var(--tap-min); }
 
