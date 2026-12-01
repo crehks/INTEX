@@ -1,0 +1,37 @@
+<%#
+  Site header. Links come from src/nav.js; only pages marked built: true are shown, so
+  visitors never land on a "coming soon" page from the menu. "Get involved" is the one
+  solid button (team note: the most prominent item in the navigation bar) and leads to
+  the inquiry paths. There is deliberately no donate button (out of scope, client).
+  The logo is the shell mark with no background square (team note), beside the name.
+%>
+<%
+  const shown = navItems.filter((item) => item.built && !item.footerOnly);
+  const links = shown.filter((item) => !item.isAction);
+  const actions = shown.filter((item) => item.isAction);
+  const isCurrent = (href) => !href.includes('#') && (currentPath === href || currentPath.startsWith(href + '/'));
+%>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <div class="site-header__bar">
+      <a class="wordmark" href="/" <%- currentPath === '/' ? 'aria-current="page"' : '' %>>
+        <%# alt="" because the name beside it already labels the link; width/height stop layout shift. %>
+        <img class="wordmark__logo" src="/img/logo-mark.png" alt="" width="128" height="128">
+        <span class="wordmark__name">Solomon Rise <span class="wordmark__amp">&amp;</span> Care</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="true" aria-controls="site-nav" data-nav-toggle>
+        <span class="nav-toggle__bars" aria-hidden="true"></span>Menu
+      </button>
+    </div>
+    <nav id="site-nav" class="site-nav" aria-label="Main">
+      <ul class="site-nav__list">
+        <% links.forEach((item) => { %>
+          <li><a class="site-nav__link" href="<%= item.href %>" <%- isCurrent(item.href) ? 'aria-current="page"' : '' %>><%= item.label %></a></li>
+        <% }) %>
+        <% actions.forEach((item) => { %>
+          <li class="site-nav__item--action"><a class="button button--nav" href="<%= item.href %>" <%- isCurrent(item.href) ? 'aria-current="page"' : '' %>><%= item.label %></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+  </div>
+</header>

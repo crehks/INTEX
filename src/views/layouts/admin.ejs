@@ -1,0 +1,93 @@
+<%#
+  Layout for staff pages (sign-in, dashboard, admin tools). Same tokens, fonts and base
+  styles as the public site (site.css) so it reads as one organization, plus admin.css.
+
+  Design overhaul 2026-12-01 (team notes):
+  - A light sidebar instead of a top bar (the admin has too many tools for a top bar),
+    grouped by kind of work, with a count beside tools that have work waiting.
+  - A label at the top right says which view you are in (Admin / Editor / Viewer).
+  - Few or no photos. On a phone the sidebar becomes a scrolling strip under the header.
+  No JavaScript. Signed out (the sign-in page) shows only the sign-in screen.
+%>
+<%
+  const pageTitle = title ? `${title} | SR&C staff` : 'SR&C staff';
+  const shown = currentUser ? adminNav.filter((item) => hasRole(currentUser, item.minRole)) : [];
+  const groups = [...new Set(shown.map((item) => item.group))];
+  // Dashboard is current only on /admin itself; other items also on their sub-pages.
+  const isCurrent = (href) => currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
+  const roleLabel = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
+  const counts = typeof navCounts !== 'undefined' ? navCounts : {};
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= pageTitle %></title>
+  <%# Staff pages are private: keep them out of search results. %>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f1f6f5">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/fonts.css">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin<%= currentUser ? ' admin--signed-in' : ' admin--signed-out' %>">
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <% if (currentUser) { %>
+    <aside class="sidebar" aria-label="Staff tools">
+      <a class="sidebar__brand" href="/admin">
+        <img class="sidebar__logo" src="/img/logo-mark.png" alt="" width="128" height="128">
+        <span class="sidebar__name">Solomon Rise &amp; Care<span class="sidebar__sub">Staff site</span></span>
+      </a>
+      <nav class="sidebar__nav" aria-label="Staff">
+        <% groups.forEach((group) => { %>
+          <div class="sidebar__group">
+            <p class="sidebar__group-name"><%= group %></p>
+            <ul class="sidebar__list">
+              <% shown.filter((item) => item.group === group).forEach((item) => { const n = item.badge ? counts[item.badge] : 0; %>
+                <li>
+                  <a class="sidebar__link" href="<%= item.href %>" <%- isCurrent(item.href) ? 'aria-current="page"' : '' %>>
+                    <span><%= item.label %></span>
+                    <% if (n) { %>
+                      <%# The count is also spoken: "Review queue, 3 waiting". %>
+                      <span class="sidebar__count<%= item.badgeTone === 'late' ? ' sidebar__count--late' : '' %>"><%= n %><span class="visually-hidden"> <%= item.badgeTone === 'late' ? 'overdue' : 'waiting' %></span></span>
+                    <% } else if (!item.built) { %>
+                      <span class="sidebar__soon">Soon</span>
+                    <% } %>
+                  </a>
+                </li>
+              <% }) %>
+            </ul>
+          </div>
+        <% }) %>
+      </nav>
+      <p class="sidebar__public"><a href="/">View the public site</a></p>
+    </aside>
+
+    <div class="staff-main">
+      <header class="staff-bar">
+        <p class="staff-bar__view role-tag role-tag--<%= currentUser.role %>"><%= roleLabel[currentUser.role] %> view</p>
+        <div class="staff-bar__user">
+          <p class="staff-bar__who"><span class="visually-hidden">Signed in as </span><%= currentUser.display_name %></p>
+          <%# Sign-out is a POST with the CSRF token, never a plain link (see routes/admin.js). %>
+          <form method="post" action="/admin/logout">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <button class="button button--quiet staff-bar__signout" type="submit">Sign out</button>
+          </form>
+        </div>
+      </header>
+      <main id="main" tabindex="-1">
+        <%- body %>
+      </main>
+    </div>
+  <% } else { %>
+    <main id="main" tabindex="-1">
+      <%- body %>
+    </main>
+  <% } %>
+</body>
+</html>

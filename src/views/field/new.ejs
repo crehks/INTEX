@@ -1,0 +1,109 @@
+<%#
+  Field entry form. One column, large touch targets, labels above inputs, and every
+  message written next to the field it is about (plus a summary at the top on submit).
+
+  The form needs JavaScript (GPS, saving to the phone's queue, the fetch() sync), so it
+  is handled by /js/field-form.js, never by a normal form POST; <noscript> says so.
+  Offline-first: "Save entry" writes to the phone (IndexedDB) first and then tries to
+  send. With ?id=<uuid> the same form edits a saved entry (same UUID, newer time).
+  This HTML holds no personal data or CSRF token, so the service worker may cache it.
+  Metric fieldsets carry data-metric so the script shows only the ones the chosen entry
+  type allows (rules come from the server in #field-rules, the same rules it validates).
+%>
+<%- include('_status') %>
+
+<main id="main" class="app-main" tabindex="-1">
+  <div class="app-main__inner app-main__inner--form">
+    <p class="back-link"><a href="/field">Back to my entries</a></p>
+    <h1 id="form-title">Record an entry</h1>
+    <p class="app-lede">Fields marked "required" must be filled in. A reviewer checks every entry before it is public.</p>
+
+    <% if (typeof dbDown !== 'undefined' && dbDown) { %>
+      <%# No database (local testing): projects and entry types come from it, so the form can't be filled in yet. %>
+      <p class="form-banner form-banner--error" role="status"><%= dbDown %></p>
+    <% } %>
+    <noscript><p class="form-banner form-banner--error">This form needs JavaScript turned on, to read the GPS and send the entry.</p></noscript>
+
+    <%# Filled by the script after a failed submit; focus moves here so screen readers hear it. %>
+    <div id="error-summary" class="error-summary" tabindex="-1" hidden>
+      <h2>Fix these before sending</h2>
+      <ul id="error-summary-list"></ul>
+    </div>
+    <p id="result" class="form-banner" role="status" tabindex="-1" hidden></p>
+
+    <form id="entry-form" class="entry-form" novalidate>
+      <div class="form-field">
+        <label class="form-field__label" for="project_id">Project <span class="req">required</span></label>
+        <select class="form-field__input" id="project_id" name="project_id" aria-describedby="project_id-error">
+          <option value="">Choose a project</option>
+          <% projects.forEach((p) => { %><option value="<%= p.project_id %>"><%= p.name %></option><% }) %>
+        </select>
+        <p class="form-field__error" id="project_id-error" hidden></p>
+      </div>
+
+      <div class="form-field">
+        <label class="form-field__label" for="entry_type_id">Kind of entry <span class="req">required</span></label>
+        <select class="form-field__input" id="entry_type_id" name="entry_type_id" aria-describedby="entry_type_id-error">
+          <option value="">Choose one</option>
+          <% entryTypes.forEach((t) => { %><option value="<%= t.entry_type_id %>"><%= t.label %></option><% }) %>
+        </select>
+        <p class="form-field__error" id="entry_type_id-error" hidden></p>
+      </div>
+
+      <div class="form-field">
+        <label class="form-field__label" for="entry_date">Date of the visit <span class="req">required</span></label>
+        <input class="form-field__input" type="date" id="entry_date" name="entry_date" min="2025-01-01" aria-describedby="entry_date-error">
+        <p class="form-field__error" id="entry_date-error" hidden></p>
+      </div>
+
+      <%# GPS: captured automatically, never typed. Status in words; the retry button is always available. %>
+      <fieldset class="form-group gps" id="gps" tabindex="-1" aria-describedby="gps-error">
+        <legend class="form-field__label">Location (GPS) <span class="req">required</span></legend>
+        <p class="gps__status" id="gps-status" role="status">Finding your location…</p>
+        <button class="btn btn--secondary" type="button" id="gps-retry">Try GPS again</button>
+        <p class="form-field__error" id="gps-error" hidden></p>
+      </fieldset>
+
+      <%# Metrics: all rendered, hidden until an entry type that uses them is chosen. %>
+      <fieldset class="form-group" id="metrics" hidden aria-describedby="metrics-error">
+        <legend class="form-field__label">Numbers <span class="req" id="metrics-req" hidden>at least one required</span></legend>
+        <p class="form-group__hint">Leave a box empty if it does not apply.</p>
+        <% metricTypes.forEach((m) => { %>
+          <div class="form-field" data-metric="<%= m.metric_type_id %>" hidden>
+            <label class="form-field__label" for="metric_<%= m.metric_type_id %>"><%= m.label %> <span class="unit">(<%= m.unit %><%= m.aggregation === 'latest' ? ', latest figure' : ', this visit' %>)</span></label>
+            <input class="form-field__input form-field__input--number" type="text" inputmode="decimal" autocomplete="off"
+                   id="metric_<%= m.metric_type_id %>" name="metric_<%= m.metric_type_id %>" data-code="<%= m.code %>"
+                   aria-describedby="metric_<%= m.code %>-error">
+            <p class="form-field__error" id="metric_<%= m.code %>-error" hidden></p>
+          </div>
+        <% }) %>
+        <p class="form-field__error" id="metrics-error" hidden></p>
+      </fieldset>
+
+      <%# Consent: shown only for a story. One row per person; the script adds rows. %>
+      <fieldset class="form-group" id="consent" hidden aria-describedby="consents-error">
+        <legend class="form-field__label">People in the story <span class="req">required</span></legend>
+        <p class="form-group__hint">Add everyone named or shown. Ask each person (or a child's parent or guardian) before you send.</p>
+        <ol class="consent-list" id="consent-list"></ol>
+        <button class="btn btn--secondary" type="button" id="consent-add">Add a person</button>
+        <p class="form-field__error" id="consents-error" hidden></p>
+      </fieldset>
+
+      <div class="form-field">
+        <label class="form-field__label" for="note">Note <span class="req" id="note-req" hidden>required for a story</span></label>
+        <textarea class="form-field__input form-field__input--note" id="note" name="note" rows="4" maxlength="2000" aria-describedby="note-hint note-error"></textarea>
+        <p class="form-group__hint" id="note-hint">What happened, in a few sentences. For a story, write the story here.</p>
+        <p class="form-field__error" id="note-error" hidden></p>
+      </div>
+
+      <button class="btn btn--primary" type="submit" id="submit">Save entry</button>
+      <p class="form-group__hint">Saves on this phone, then sends when there is signal.</p>
+    </form>
+  </div>
+</main>
+
+<%# Rules from the server as data (not executed, so the CSP's no-inline-script rule holds). %>
+<script type="application/json" id="field-rules"><%- JSON.stringify(rules).replace(/</g, '\\u003c') %></script>
+<script src="/js/field-sync.js" defer></script>
+<script src="/js/field-queue.js" defer></script>
+<script src="/js/field-form.js" defer></script>

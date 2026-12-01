@@ -1,0 +1,21 @@
+# Secrets and local machine state: never commit.
+.env
+.env.*
+!.env.example
+.claude/
+
+# Dependencies and local stub output
+node_modules/
+.local-uploads/
+npm-debug.log*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Impeccable runtime folders (config.json, surfaces/ and design.json may be committed)
+.impeccable/config.local.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/

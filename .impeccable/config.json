@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "plus jakarta sans",
+        "createdAt": "2026-12-01T22:41:20.486Z",
+        "reason": "Team design notes (INTEX/design/design-notes-team-4-02.md) name Jakarta Sans as the body font; Cameron confirmed self-hosting it 2026-12-01"
+      }
+    ]
+  }
+}

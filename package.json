@@ -1,0 +1,28 @@
+{
+  "name": "srca-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solomon Rise & Care Association (SR&C) public site, admin site and field web app. BYU IS Junior Core INTEX, Fall 2026.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:load": "node scripts/db-load.js",
+    "db:dev-passwords": "node scripts/set-dev-passwords.js",
+    "budget": "node scripts/field-budget.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "express-ejs-layouts": "^2.5.1",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "helmet": "^8.0.0",
+    "pg": "^8.13.1"
+  }
+}

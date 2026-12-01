@@ -1,0 +1,80 @@
+<%#
+  Staff dashboard: the IS 403 "meaningful metric for logged-in users". Live counts from
+  the database on every load (routes/admin.js).
+
+  Design overhaul 2026-12-01 (team notes, Admin Design 1): the highest priorities as a
+  list of notifications, each with what it means and the one action to take. Work that
+  is waiting comes first; finished work this month comes last. Rows for tools that do
+  not exist yet say so instead of linking to a dead page. data-metric lets the smoke
+  test read each value back and compare it with a direct SQL count.
+%>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const countedTime = countedAt.toLocaleTimeString('en-GB', { ...honiara, hour: '2-digit', minute: '2-digit' });
+  const countedDay = countedAt.toLocaleDateString('en-GB', { ...honiara, day: 'numeric', month: 'short' });
+  const monthName = countedAt.toLocaleDateString('en-GB', { ...honiara, month: 'long' });
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  const noDb = typeof dbDown !== 'undefined' && dbDown;
+  const waiting = noDb ? 0 : metrics.pendingReview + metrics.overdueInquiries;
+%>
+<% if (noDb) { %>
+<div class="staff-page dashboard">
+  <div class="staff-page__head">
+    <h1>Dashboard</h1>
+  </div>
+  <%# No database (local testing): the shell and sidebar still work; counts wait for the data. %>
+  <div class="notice" role="status">
+    <p class="notice__title">No data yet</p>
+    <p><%= dbDown %></p>
+  </div>
+</div>
+<% } else { %>
+<div class="staff-page dashboard">
+  <div class="staff-page__head">
+    <h1>Dashboard</h1>
+    <p class="staff-page__intro">
+      <%= waiting === 0 ? 'Nothing is waiting on staff right now.' : `${waiting} ${plural(waiting, 'item needs', 'items need')} staff attention.` %>
+      Counted at <time datetime="<%= countedAt.toISOString() %>"><%= countedTime %>, <%= countedDay %></time> (Honiara time). Reload to recount.
+    </p>
+  </div>
+
+  <section aria-labelledby="attention-title">
+    <h2 id="attention-title" class="staff-section-title">Needs attention</h2>
+    <ul class="alerts">
+      <li class="alert<%= metrics.pendingReview > 0 ? ' alert--waiting' : ' alert--clear' %>">
+        <span class="alert__count" data-metric="pending-review"><%= metrics.pendingReview %></span>
+        <div class="alert__body">
+          <h3 class="alert__title"><%= plural(metrics.pendingReview, 'Field entry', 'Field entries') %> waiting for review</h3>
+          <p class="alert__text">Approved entries count toward the public results on the home page.</p>
+        </div>
+        <% if (hasRole(currentUser, 'editor')) { %>
+          <a class="button alert__action" href="/admin/review">Open the review queue</a>
+        <% } else { %>
+          <p class="alert__note">An editor or admin reviews these.</p>
+        <% } %>
+      </li>
+
+      <li class="alert<%= metrics.overdueInquiries > 0 ? ' alert--late' : ' alert--clear' %>">
+        <span class="alert__count" data-metric="overdue-inquiries"><%= metrics.overdueInquiries %></span>
+        <div class="alert__body">
+          <h3 class="alert__title"><%= plural(metrics.overdueInquiries, 'Inquiry', 'Inquiries') %> with no reply after 5 business days</h3>
+          <% if (metrics.overdueInquiries > 0) { %>
+            <%# Said in words, not only by colour (WCAG 1.4.1, use of color). %>
+            <p class="alert__flag">Past the 5-day promise on the public site</p>
+          <% } %>
+          <p class="alert__text">New inquiries are saved from the public form. The inquiry list itself is built in a later pass.</p>
+        </div>
+        <a class="button button--quiet alert__action" href="/admin/inquiries">Inquiries</a>
+      </li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="month-title" class="dashboard__month">
+    <h2 id="month-title" class="staff-section-title">This month</h2>
+    <div class="stat">
+      <span class="stat__number" data-metric="approved-this-month"><%= metrics.approvedThisMonth %></span>
+      <p class="stat__label"><%= plural(metrics.approvedThisMonth, 'field entry', 'field entries') %> approved in <%= monthName %>, now part of the public results.</p>
+    </div>
+  </section>
+</div>
+<% } %>

@@ -1,0 +1,13 @@
+<%#
+  Shared error page for 403 (form expired), 404, 413 (message too long), 429 (too many
+  tries) and 500. Routes pass a plain-language title and message that say what to do next.
+%>
+<div class="wrap page">
+  <h1><%= title %></h1>
+  <p class="page__intro"><%= message %></p>
+  <p class="page__back"><a href="/">Go to the home page</a></p>
+  <% if (typeof detail !== 'undefined' && detail) { %>
+    <%# Development only: app.js passes null in production so no stack reaches a browser. %>
+    <pre class="error-detail"><%= detail %></pre>
+  <% } %>
+</div>

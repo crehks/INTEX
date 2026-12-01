@@ -1,0 +1,59 @@
+<%#
+  Field app home. This HTML holds no personal data (the service worker keeps a copy so
+  it opens with no signal); field-home.js fills the lists.
+
+  Design overhaul 2026-12-01 (team notes): the app is opened to record an entry, so
+  "Record an entry" is the first and biggest thing on the screen. Then the entries on
+  this phone (unsent ones first, so the worker sees at once what still needs signal),
+  then the entries that reached the office. Statuses a field worker needs are plain:
+  Sent / Waiting to send / Needs a fix. Whether the office has reviewed a sent entry is
+  office business, so it is not shown, except a returned entry, which needs a fix.
+  Element ids are the hooks field-home.js uses; keep them.
+%>
+<%- include('_status') %>
+
+<main id="main" class="app-main" tabindex="-1">
+  <div class="app-main__inner">
+    <h1 class="visually-hidden">My field entries</h1>
+
+    <p id="saved-banner" class="form-banner form-banner--ok" role="status" tabindex="-1" hidden></p>
+
+    <a class="record" href="/field/new">
+      <span class="record__plus" aria-hidden="true"></span>
+      <span class="record__text">
+        <span class="record__title">Record an entry</span>
+        <span class="record__hint">Saves on this phone first, even with no signal.</span>
+      </span>
+    </a>
+
+    <section aria-labelledby="phone-title" class="entry-section">
+      <h2 id="phone-title">On this phone</h2>
+      <p id="others-note" class="entry-section__note" hidden></p>
+      <div id="phone-empty" class="empty-state" hidden>
+        <p class="empty-state__title">Nothing saved on this phone yet</p>
+        <p>Your entries appear here as soon as you save them.</p>
+      </div>
+      <ul class="entry-list" id="phone-list" aria-label="Entries on this phone"></ul>
+    </section>
+
+    <section aria-labelledby="review-title" class="entry-section">
+      <h2 id="review-title">Sent to the office</h2>
+      <p id="review-note" class="entry-section__note">Checking with the office…</p>
+      <ul class="entry-list" id="review-list" aria-label="Your 10 newest entries at the office"></ul>
+    </section>
+
+    <details class="how">
+      <summary>How sending works with no signal</summary>
+      <ul>
+        <li>Every entry is saved on the phone first.</li>
+        <li>It sends itself when there is signal. You do not need to do anything.</li>
+        <li>Sending twice never makes a duplicate.</li>
+        <li>An entry shows "Sent" only when the office has it.</li>
+      </ul>
+    </details>
+  </div>
+</main>
+
+<script src="/js/field-sync.js" defer></script>
+<script src="/js/field-queue.js" defer></script>
+<script src="/js/field-home.js" defer></script>

@@ -1,0 +1,46 @@
+<%#
+  Footer on the kelp (darkest teal) block. The office address, phones and email come
+  from the client's Company Profile (src/content.js). Footer links use the same built
+  flags as the header (src/nav.js). Two <nav> landmarks with their own labels, so
+  screen-reader users can tell site links from staff tools.
+%>
+<% const footerLinks = navItems.filter((item) => item.built); const office = org.office; %>
+<footer class="site-footer">
+  <div class="wrap site-footer__grid">
+    <div class="site-footer__brand">
+      <img class="site-footer__logo" src="/img/logo-mark.png" alt="" width="128" height="128">
+      <p class="site-footer__name"><%= org.name %></p>
+      <p class="site-footer__motto"><%= org.motto %>.</p>
+      <p class="site-footer__legal"><%= org.legal %></p>
+    </div>
+    <div>
+      <h2 class="site-footer__heading">Visit or write</h2>
+      <address class="site-footer__address">
+        <% office.address.forEach((line) => { %><%= line %><br><% }) %>
+        <%= office.postal %>
+      </address>
+    </div>
+    <div>
+      <h2 class="site-footer__heading">Call or email</h2>
+      <ul class="site-footer__list">
+        <% office.phones.forEach((p) => { %><li><a href="tel:<%= p.replace(/\s/g, '') %>"><%= p %></a></li><% }) %>
+        <li><a href="mailto:<%= office.email %>"><%= office.email %></a></li>
+      </ul>
+    </div>
+    <nav aria-label="Site">
+      <h2 class="site-footer__heading">On this site</h2>
+      <ul class="site-footer__list">
+        <% footerLinks.forEach((item) => { %>
+          <li><a href="<%= item.href %>"><%= item.label %></a></li>
+        <% }) %>
+      </ul>
+    </nav>
+    <%# Staff entry points stay small and in the footer: the public pages are for supporters. %>
+    <nav aria-label="Staff">
+      <h2 class="site-footer__heading">Staff</h2>
+      <ul class="site-footer__list">
+        <li><a href="/admin/login">Staff sign in</a></li>
+      </ul>
+    </nav>
+  </div>
+</footer>

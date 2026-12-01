@@ -1,0 +1,36 @@
+<!doctype html>
+<!--
+  Offline fallback, shown by the service worker (/field/sw.js) when a field page is
+  opened with no signal and no saved copy of it exists yet (for example, the very first
+  visit was cut short). Static file: no data, no script, safe for anyone to see.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>No signal | SR&amp;C Field</title>
+  <meta name="theme-color" content="#1f5c58">
+  <link rel="manifest" href="/field/manifest.webmanifest">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/field.css">
+</head>
+<body class="field">
+  <header class="app-bar">
+    <div class="app-bar__inner">
+      <a class="app-bar__brand" href="/field">SR&amp;C <span>Field</span></a>
+      <p class="sync-status"><span class="sync-status__dot" aria-hidden="true"></span>Offline</p>
+    </div>
+  </header>
+  <main id="main" class="app-main">
+    <div class="app-main__inner app-main__inner--form">
+      <h1>No signal</h1>
+      <p class="app-lede">This page was not saved on the phone, so it cannot open without a connection.</p>
+      <section class="empty-state">
+        <h2>Your entries are safe</h2>
+        <p>Anything you already saved stays on this phone and sends itself when you have signal.</p>
+        <p><a href="/field">Open the field app home</a> (it works offline once you have opened it with signal).</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

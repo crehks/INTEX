@@ -1,0 +1,26 @@
+{
+  "name": "SR&C Field",
+  "short_name": "SR&C Field",
+  "description": "Record SR&C field work, even with no signal.",
+  "id": "/field",
+  "start_url": "/field",
+  "scope": "/field",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f6f5",
+  "theme_color": "#1f5c58",
+  "icons": [
+    {
+      "src": "/field/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/field/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

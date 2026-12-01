@@ -1,0 +1,178 @@
+/* Staff site. Loaded after site.css by layouts/admin.ejs and reuses its base, buttons,
+   forms and notices; this file adds the sidebar shell, the sign-in screen, the
+   dashboard alerts and the review cards. Same sea palette and type as the public site
+   (team note: one visual identity across public, admin and field), with fewer photos
+   and quieter colour, because staff spend long sessions here. Mobile first. */
+
+/* ================= Shell: sidebar + main ================= */
+body.admin--signed-in { display: block; background: var(--sea-mist); }
+
+.sidebar {
+  background: var(--sea-paper);
+  border-bottom: 1px solid var(--color-rule);
+}
+.sidebar__brand { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--gutter); color: var(--sea-deep); text-decoration: none; }
+.sidebar__brand:hover { color: var(--sea-deep); }
+.sidebar__logo { width: 2.4rem; }
+.sidebar__name { display: grid; font-family: var(--font-display); font-weight: var(--font-weight-heavy); font-stretch: 85%; font-size: 1.15rem; line-height: 1.1; letter-spacing: -0.015em; }
+.sidebar__sub { font-family: var(--font-body); font-weight: var(--font-weight-medium); font-stretch: 100%; letter-spacing: 0; font-size: var(--text-xs); color: var(--sea-reef); }
+
+/* Phone and tablet: the tools become one scrolling strip under the brand. */
+.sidebar__nav { display: flex; gap: var(--space-2); overflow-x: auto; padding: 0 var(--gutter) var(--space-3); scrollbar-width: thin; }
+.sidebar__group { display: contents; }
+.sidebar__group-name { display: none; }
+.sidebar__list { display: contents; list-style: none; }
+.sidebar__link {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  min-height: var(--tap-min); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md); white-space: nowrap;
+  color: var(--sea-deep); font-weight: var(--font-weight-medium); text-decoration: none;
+  background: var(--sea-mist);
+}
+.sidebar__link:hover { background: var(--sea-foam); color: var(--sea-deep); }
+.sidebar__link[aria-current="page"] { background: var(--sea-teal); color: var(--color-ink-inverse); }
+.sidebar__count {
+  min-width: 1.6rem; padding: 0 var(--space-2); border-radius: var(--radius-pill);
+  background: var(--sea-teal); color: var(--color-ink-inverse);
+  font-size: var(--text-xs); font-weight: var(--font-weight-bold); text-align: center; line-height: 1.6;
+}
+.sidebar__link[aria-current="page"] .sidebar__count { background: var(--sea-lagoon); color: var(--sea-deep); }
+.sidebar__count--late { background: var(--color-warning); }
+.sidebar__soon { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.sidebar__link[aria-current="page"] .sidebar__soon { color: var(--color-ink-inverse-muted); }
+.sidebar__public { display: none; }
+
+.staff-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--gutter);
+}
+.staff-bar__user { display: flex; align-items: center; gap: var(--space-3); }
+.staff-bar__who { font-weight: var(--font-weight-bold); font-size: var(--text-sm); }
+.staff-bar__user form { margin: 0; }
+.staff-bar__signout { min-height: 2.5rem; padding-inline: var(--space-4); }
+
+/* "Admin view" label (team note on Admin Design 3: a coloured label that says which
+   view you are in). The word carries the meaning; the fill only helps scanning. */
+.role-tag { display: inline-block; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: var(--font-weight-bold); }
+.role-tag--admin { background: var(--sea-lagoon); color: var(--sea-deep); }
+.role-tag--editor { background: var(--sea-foam); color: var(--sea-teal); }
+.role-tag--viewer { background: var(--sea-paper); color: var(--color-ink-muted); border: 1px solid var(--color-rule); }
+
+@media (min-width: 64rem) {
+  body.admin--signed-in { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100dvh; }
+  .sidebar {
+    position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+    display: flex; flex-direction: column;
+    border-bottom: 0; border-right: 1px solid var(--color-rule);
+  }
+  .sidebar__brand { padding: var(--space-5) var(--space-5) var(--space-6); }
+  .sidebar__nav { display: grid; gap: var(--space-5); overflow: visible; padding: 0 var(--space-3); }
+  .sidebar__group { display: block; }
+  .sidebar__group-name { display: block; margin: 0 0 var(--space-2) var(--space-3); font-size: var(--text-xs); font-weight: var(--font-weight-bold); color: var(--color-ink-muted); }
+  .sidebar__list { display: grid; gap: 2px; }
+  .sidebar__link { background: transparent; }
+  .sidebar__public { display: block; margin-top: auto; padding: var(--space-5); font-size: var(--text-sm); }
+  .staff-bar { justify-content: flex-end; padding: var(--space-4) var(--space-7); border-bottom: 1px solid var(--color-rule); background: var(--sea-paper); }
+  .staff-bar__view { margin-right: auto; }
+}
+
+/* ================= Staff page content ================= */
+.staff-page { padding: var(--space-6) var(--gutter) var(--space-8); max-width: 64rem; }
+.staff-page h1 { font-size: var(--text-3xl); }
+.staff-page__intro { margin-top: var(--space-3); max-width: 46rem; font-size: var(--text-lg); color: var(--color-ink-muted); }
+.staff-page__back { margin-top: var(--space-5); }
+.staff-page__head { margin-bottom: var(--space-7); }
+.staff-section-title { margin-bottom: var(--space-4); font-size: var(--text-xl); }
+@media (min-width: 64rem) { .staff-page { padding: var(--space-7) var(--space-7) var(--space-9); } }
+
+/* ================= Dashboard: notifications, highest priority first ================= */
+.alerts { list-style: none; display: grid; gap: var(--space-3); }
+.alert {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: center;
+  padding: var(--space-5); background: var(--sea-paper); border-radius: var(--radius-lg);
+  border-left: 6px solid var(--color-rule);
+}
+.alert--waiting { border-left-color: var(--sea-teal); }
+.alert--late { border-left-color: var(--color-warning); }
+.alert__count {
+  font-family: var(--font-display); font-weight: var(--font-weight-heavy); font-stretch: 78%;
+  font-size: 3rem; line-height: 1; color: var(--sea-teal); font-variant-numeric: tabular-nums; min-width: 2.5ch; text-align: center;
+}
+.alert--late .alert__count { color: var(--color-warning); }
+.alert--clear .alert__count { color: var(--color-ink-muted); }
+.alert__title { font-size: var(--text-lg); }
+.alert__text, .alert__note { margin-top: var(--space-1); color: var(--color-ink-muted); font-size: var(--text-sm); }
+.alert__flag { margin-top: var(--space-1); color: var(--color-warning); font-weight: var(--font-weight-bold); font-size: var(--text-sm); }
+.alert__action, .alert__note { grid-column: 1 / -1; justify-self: start; }
+@media (min-width: 48rem) {
+  .alert { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .alert__action, .alert__note { grid-column: auto; justify-self: end; }
+}
+
+.dashboard__month { margin-top: var(--space-8); }
+.stat { display: flex; align-items: center; gap: var(--space-5); padding: var(--space-5); background: var(--sea-kelp); color: var(--color-ink-inverse); border-radius: var(--radius-lg); }
+.stat__number { font-family: var(--font-display); font-weight: var(--font-weight-heavy); font-stretch: 78%; font-size: 3.5rem; line-height: 1; color: var(--sea-lagoon); }
+.stat__label { color: var(--color-ink-inverse-muted); max-width: 32rem; }
+
+/* ================= Placeholders and 403 inside the staff shell ================= */
+.staff-page .notice { max-width: 46rem; }
+
+/* ================= Review queue ================= */
+.review__count { margin: var(--space-5) 0 var(--space-4); font-weight: var(--font-weight-bold); }
+.review__list { list-style: none; display: grid; gap: var(--space-5); }
+.review-card { padding: var(--space-5); background: var(--sea-paper); border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
+.review-card__title { font-size: var(--text-xl); }
+.review-card__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-3) var(--space-5); margin: var(--space-4) 0 0; padding: var(--space-4); background: var(--sea-mist); border-radius: var(--radius-md); }
+.review-card__facts dt { font-size: var(--text-xs); color: var(--color-ink-muted); }
+.review-card__facts dd { margin: 0; font-weight: var(--font-weight-medium); }
+.review-card__sub { margin-top: var(--space-5); font-size: var(--text-base); font-family: var(--font-body); font-stretch: 100%; letter-spacing: 0; }
+.review-card__metrics, .review-card__consents { list-style: none; display: grid; gap: var(--space-1); margin-top: var(--space-2); }
+.review-card__metrics li, .review-card__consents li { padding-left: var(--space-3); border-left: 3px solid var(--sea-lagoon); }
+.review-card__note { margin-top: var(--space-2); max-width: var(--measure); }
+.review-card__none { margin-top: var(--space-2); color: var(--color-ink-muted); }
+.review-card__own { margin-top: var(--space-5); padding: var(--space-3) var(--space-4); background: var(--sea-foam); border-radius: var(--radius-md); }
+.review-card__actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--color-rule); }
+.review-card__actions form { margin: 0; }
+.review-card__return { flex: 1 1 18rem; }
+.review-card__return summary { list-style: none; cursor: pointer; }
+.review-card__return summary::-webkit-details-marker { display: none; }
+.review-card__return-form { display: grid; gap: var(--space-3); margin-top: var(--space-4); max-width: 36rem; }
+.review-card__return-form .button { justify-self: start; }
+
+/* ================= Sign-in: one page for office and field staff ================= */
+body.admin--signed-out { background: var(--sea-mist); }
+.sign-in { display: grid; grid-template-rows: auto 1fr; min-height: 100dvh; }
+.sign-in__brand {
+  display: grid; align-content: start; gap: var(--space-4);
+  padding: var(--space-5) var(--gutter);
+  background: var(--sea-kelp); color: var(--color-ink-inverse);
+}
+.sign-in__brand :focus-visible { --focus-ring-color: var(--sea-lagoon); --focus-ring-halo: var(--sea-kelp); }
+.sign-in__home { display: inline-flex; align-items: center; gap: var(--space-3); color: var(--color-ink-inverse); text-decoration: none; font-family: var(--font-display); font-weight: var(--font-weight-heavy); font-stretch: 85%; font-size: 1.3rem; }
+.sign-in__home:hover { color: var(--color-ink-inverse); }
+.sign-in__logo { width: 2.6rem; padding: 0.3rem; background: var(--sea-mist); border-radius: var(--radius-md); }
+.sign-in__motto { display: none; }
+.sign-in__where { display: none; }
+.sign-in__panel { display: grid; align-items: center; padding: var(--space-6) var(--gutter) var(--space-8); }
+.sign-in__box { width: 100%; max-width: 26rem; margin-inline: auto; }
+.sign-in__box h1 { font-size: var(--text-3xl); }
+.sign-in__intro { margin-top: var(--space-2); color: var(--color-ink-muted); }
+.sign-in__form { margin-top: var(--space-6); }
+.sign-in__submit { width: 100%; }
+.sign-in__help, .sign-in__back { margin-top: var(--space-5); font-size: var(--text-sm); color: var(--color-ink-muted); }
+.sign-in__back { margin-top: var(--space-2); }
+@media (min-width: 56rem) {
+  .sign-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: none; }
+  .sign-in__brand { align-content: space-between; padding: var(--space-7); }
+  .sign-in__motto { display: block; font-family: var(--font-display); font-weight: var(--font-weight-heavy); font-stretch: 85%; font-size: var(--text-4xl); line-height: 1; letter-spacing: -0.03em; color: var(--sea-lagoon); max-width: 12ch; }
+  .sign-in__where { display: grid; gap: var(--space-3); list-style: none; max-width: 26rem; color: var(--color-ink-inverse-muted); }
+  .sign-in__where strong { color: var(--color-ink-inverse); }
+}
+
+/* Local test accounts note on the sign-in page (only while TEST_LOGIN_PASSWORD is set
+   and NODE_ENV is not production). Dashed border = temporary, not part of the product. */
+.test-logins { margin-top: var(--space-6); padding: var(--space-4) var(--space-5); border: 2px dashed var(--sea-reef); border-radius: var(--radius-md); background: var(--sea-paper); font-size: var(--text-sm); }
+.test-logins__title { font-weight: var(--font-weight-bold); color: var(--sea-teal); }
+.test-logins ul { list-style: none; display: grid; gap: var(--space-1); margin-top: var(--space-3); }
+.test-logins code { font-size: var(--text-sm); color: var(--sea-deep); }
+.test-logins span { color: var(--color-ink-muted); }
