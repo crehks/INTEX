@@ -480,7 +480,6 @@ a:hover { color: var(--color-link-hover); text-decoration-thickness: 2px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
-
 /* ---------- Updates, privacy and accountability pages (feature/CMSconsentandprivacy) ---------- */
 .updates { list-style: none; padding: 0; display: grid; gap: var(--space-6); margin-top: var(--space-6); max-width: 46rem; }
 .updates__meta { font-size: var(--text-sm); color: var(--color-ink-muted); }
@@ -498,3 +497,4 @@ a:hover { color: var(--color-link-hover); text-decoration-thickness: 2px; }
 .accountability .table caption { text-align: left; padding-bottom: var(--space-2); }
 .accountability .table th, .accountability .table td { text-align: left; padding: var(--space-3); border-bottom: 1px solid var(--sea-lagoon); }
 .accountability .table__sub { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.field-photos__title { margin-top: var(--space-6); }

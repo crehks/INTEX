@@ -159,6 +159,16 @@
         </li>
       <% }) %>
     </ul>
+    <% if (fieldPhotos.length) { %>
+      <h3 class="section-title field-photos__title">From field visits</h3>
+      <ul class="groups">
+        <% fieldPhotos.forEach((photo) => { %>
+          <li class="group">
+            <img class="group__photo" src="/field-photos/<%= photo.photo_id %>.jpg" alt="<%= photo.alt_text %>" loading="lazy">
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
   </div>
 </section>
 

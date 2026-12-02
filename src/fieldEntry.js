@@ -7,6 +7,8 @@
 // types and metric types are passed in from the database on each request, so a project
 // that is closed today is refused today.
 
+const { readPhoto } = require('./fieldJpeg');
+
 // Entry type code -> metric_type codes it may carry. The schema has no table for this,
 // so it lives here, in one place, used by both the form (rendered into the page) and the
 // validator. Mapping approved by Cameron on 2026-12-01 (CLASS_SCOPE.md).
@@ -124,12 +126,21 @@ function validateEntry(body, lookups, now = new Date()) {
     if (METRIC_REQUIRED.has(entryType.code) && rawMetrics.length === 0) errors.metrics = 'Enter at least one number for this kind of entry.';
   }
 
-  // ---- consent: one row per person shown in a story ----
+  const hasPhoto = b.photo != null;
+  const photo = hasPhoto ? readPhoto(b.photo) : {};
+  if (photo.error) errors.photo = photo.error;
+
+  // ---- consent: one row per person in the photo or story ----
   const consents = [];
   const rawConsents = Array.isArray(b.consents) ? b.consents : [];
-  if (entryType && entryType.code === 'story') {
-    if (rawConsents.length === 0) errors.consents = 'Add the name of each person in the story and confirm they agreed.';
-    if (rawConsents.length > 20) errors.consents = 'A story can list at most 20 people.';
+  const isStory = entryType && entryType.code === 'story';
+  if (isStory || hasPhoto) {
+    if (rawConsents.length === 0) {
+      errors.consents = hasPhoto
+        ? 'Record consent for everyone in the photo before attaching it.'
+        : 'Add the name of each person in the story and confirm they agreed.';
+    }
+    if (rawConsents.length > 20) errors.consents = 'An entry can list at most 20 people.';
     const names = new Set();
     rawConsents.slice(0, 20).forEach((c, i) => {
       const n = i + 1;
@@ -138,15 +149,15 @@ function validateEntry(body, lookups, now = new Date()) {
       const isMinor = Boolean(c && c.is_minor === true);
       if (!personName || personName.length > 120) errors[`consent_${n}_name`] = `Person ${n}: enter their name (up to 120 characters).`;
       else if (names.has(personName.toLowerCase())) errors[`consent_${n}_name`] = `Person ${n}: this name is already listed.`;
-      if (!(c && c.consented === true)) errors[`consent_${n}_agreed`] = `Person ${n}: confirm they agreed to share their story.`;
+      if (isStory && !(c && c.consented === true)) errors[`consent_${n}_agreed`] = `Person ${n}: confirm they agreed to share their story.`;
+      if (hasPhoto && !(c && c.photo_consented === true)) errors[`consent_${n}_photo`] = `Person ${n}: confirm they agreed to share the photo.`;
       // Children need a guardian's consent (brief; also consent_ck2 in the schema).
       if (isMinor && (!guardianName || guardianName.length > 120)) errors[`consent_${n}_guardian`] = `Person ${n}: a child needs the name of the parent or guardian who agreed.`;
       names.add(personName.toLowerCase());
       consents.push({ person_name: personName, is_minor: isMinor, guardian_name: isMinor ? guardianName : null });
     });
   } else if (rawConsents.length > 0) {
-    // Consent without a story or photo would record agreement to nothing. Photos arrive in a later pass.
-    errors.consents = 'Consent names are only recorded for a story.';
+    errors.consents = 'Consent names are only recorded for a story or photo.';
   }
 
   if (Object.keys(errors).length) return { errors };
@@ -163,6 +174,8 @@ function validateEntry(body, lookups, now = new Date()) {
       recorded_at: recordedAt.toISOString(),
       metrics,
       consents,
+      photo: photo.bytes,
+      consent_scope: isStory ? (hasPhoto ? 'both' : 'story') : 'photo',
     },
   };
 }

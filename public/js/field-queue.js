@@ -84,6 +84,11 @@
    */
   const getUser = () => getMeta('user');
 
+  function getPhotoOwnerId() {
+    const match = document.cookie.match(/(?:^|;\s*)srca\.fieldOwner=(\d+)(?:;|$)/);
+    return match ? Number(match[1]) : null;
+  }
+
   // ---------------- Saving ----------------
 
   /**
@@ -96,6 +101,12 @@
   async function saveEntry(payload, display) {
     const existing = await getEntry(payload.entry_id);
     const user = await getUser();
+    if (payload.photo || existing?.payload.photo || existing?.photo_saved) {
+      const ownerId = getPhotoOwnerId();
+      if (!ownerId || user?.user_id !== ownerId || (existing?.user_id && existing.user_id !== ownerId)) {
+        throw new Error('Sign in to the account that owns this photo draft before saving.');
+      }
+    }
     const now = new Date().toISOString();
     const rec = {
       entry_id: payload.entry_id,
@@ -113,6 +124,7 @@
       updated_at: now,
       synced_at: existing ? existing.synced_at : null,
       review_status: existing ? existing.review_status : null,
+      photo_saved: existing ? existing.photo_saved === true : false,
     };
     await putEntry(rec);
     notify();
@@ -155,7 +167,7 @@
 
     for (const rec of due) {
       // Another person's entry on a shared phone: leave it for them.
-      if (rec.user_id && rec.user_id !== session.user.user_id) continue;
+      if ((rec.user_id || rec.payload.photo) && rec.user_id !== session.user.user_id) continue;
       rec.user_id = session.user.user_id;
       const sentAt = rec.payload.recorded_at;
       rec.status = 'syncing';
@@ -166,9 +178,10 @@
       if (res.kind === 'csrf') {
         // Token changed between check and send (rare): refresh once and resend.
         session = await window.srcaFieldSync.getSession();
-        res = session.kind === 'ok'
+        const sameUser = session.kind === 'ok' && session.user.user_id === rec.user_id;
+        res = sameUser
           ? await window.srcaFieldSync.sendEntry(rec.payload, session.token)
-          : { kind: session.kind === 'signedout' ? 'signedout' : 'retry', body: {} };
+          : { kind: session.kind === 'retry' ? 'retry' : 'signedout', body: {} };
       }
 
       // Re-read: the person may have edited this entry while it was being sent. Then
@@ -182,6 +195,11 @@
         if (editedMeanwhile) {
           latest.status = 'saved';
         } else {
+          if (res.body.photo_saved === true) {
+            delete latest.payload.photo;
+            latest.payload.consents = latest.payload.consents.filter((person) => person.consented);
+            latest.photo_saved = true;
+          }
           Object.assign(latest, {
             status: 'synced', retryable: false, attempts: 0, last_error: null, last_errors: null,
             synced_at: new Date().toISOString(), review_status: res.body.review_status || 'pending',
@@ -241,7 +259,11 @@
   async function myEntries() {
     const user = await getUser();
     const all = await allEntries();
-    const mine = all.filter((r) => !user || !r.user_id || r.user_id === user.user_id);
+    const ownerId = getPhotoOwnerId();
+    const mine = all.filter((r) => {
+      if (r.payload.photo || r.photo_saved) return Boolean(ownerId && r.user_id === ownerId);
+      return !user || !r.user_id || r.user_id === user.user_id;
+    });
     return { mine, others: all.length - mine.length, user };
   }
 
@@ -302,8 +324,19 @@
     // Refresh "x min ago" without a sync.
     setInterval(renderStatus, 60000);
     notify();
-    if (navigator.onLine) syncAll();
+    // Confirm who owns this phone's queue even on its first visit, with no entries yet.
+    if (navigator.onLine) {
+      const session = await window.srcaFieldSync.getSession();
+      if (session.kind === 'ok') {
+        await setMeta('user', session.user);
+        await setMeta('needsLogin', false);
+      } else if (session.kind === 'signedout') {
+        await setMeta('needsLogin', true);
+      }
+      notify();
+      syncAll();
+    }
   }
 
-  window.srcaFieldQueue = { ready: start(), saveEntry, getEntry, syncAll, myEntries, getDeviceId, getUser, getMeta };
+  window.srcaFieldQueue = { ready: start(), saveEntry, getEntry, syncAll, myEntries, getDeviceId, getUser, getMeta, getPhotoOwnerId };
 }());

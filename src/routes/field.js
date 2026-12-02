@@ -15,6 +15,7 @@ const { requireLogin, requireRole } = require('../middleware/auth');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
 const { ACCESS } = require('../access');
 const { METRICS_BY_TYPE, METRIC_REQUIRED, WHOLE_NUMBER_UNITS, validateEntry } = require('../fieldEntry');
+const { attachPhoto, photoError } = require('../fieldPhoto');
 
 const router = express.Router();
 
@@ -105,6 +106,30 @@ function reply(res, code, body) {
   return res.status(code).json(body);
 }
 
+// A 150 KB JPEG grows to 200 KB in base64. Only this endpoint accepts the larger
+// body, with room for the entry and its consent records.
+const parseSyncJson = express.json({ limit: '232kb' });
+function syncJson(req, res, next) {
+  parseSyncJson(req, res, (err) => {
+    if (!err) return next();
+    if (err.status === 413) {
+      return reply(res, 413, { status: 'invalid', errors: { photo: 'This upload is too large. Use a JPEG of 150 KB or less.' } });
+    }
+    if (err.status === 400) {
+      return reply(res, 400, { status: 'invalid', errors: { entry: 'This entry could not be read. Reopen it and try saving it again.' } });
+    }
+    return next(err);
+  });
+}
+
+function checkEntryOwner(entry, userId) {
+  if (entry && entry.recorded_by !== userId) {
+    const error = new Error('This entry belongs to another staff member and was not changed.');
+    error.code = 'ENTRY_OWNER';
+    throw error;
+  }
+}
+
 /**
  * POST /field/api/sync: save ONE entry. Idempotent, so the offline queue can safely
  * replay it any number of times:
@@ -113,9 +138,9 @@ function reply(res, code, body) {
  *  - same UUID, same/older -> nothing changes (a retry, or a stale copy from another tab)
  * Each case returns 200 with status "synced", so the phone can mark it sent.
  * CSRF: X-CSRF-Token header, checked app-wide (middleware/csrf.js).
- * Body: one entry as JSON, max 32 KB (photos never come through here).
+ * Body: one JSON entry with an optional JPEG and the consent of everyone shown.
  */
-router.post('/field/api/sync', express.json({ limit: '32kb' }), async (req, res) => {
+router.post('/field/api/sync', syncJson, async (req, res) => {
   // Local test accounts have no app_user row, so their entries can't be recorded_by
   // anyone. 503 makes the phone keep the entry ("Waiting to send") instead of losing it.
   if (req.user.isTest) return reply(res, 503, { status: 'test_account', message: 'Test accounts cannot send entries. Entries stay on this phone.' });
@@ -129,44 +154,64 @@ router.post('/field/api/sync', express.json({ limit: '32kb' }), async (req, res)
 
     const result = await queries.withTransaction(async (client) => {
       // One person can never overwrite another's entry by sending its UUID.
-      const { rows: owner } = await queries.runOn(client, 'app-field-entry-owner', [entry.entry_id]);
-      if (owner.length && owner[0].recorded_by !== userId) return { forbidden: true };
+      const { rows: [owner] } = await queries.runOn(client, 'app-field-entry-lock', [entry.entry_id]);
+      checkEntryOwner(owner, userId);
 
       // Q9: newer-wins upsert. rowCount 0 = this copy is not newer than the stored one.
       const q9 = await queries.runOn(client, 'q09', [
         entry.entry_id, entry.project_id, entry.entry_type_id, entry.entry_date, userId, entry.device_id,
         entry.latitude, entry.longitude, entry.note, entry.recorded_at,
       ]);
-      if (q9.rowCount === 0) return { applied: false, reviewStatus: owner.length ? owner[0].review_status : 'pending' };
+      // A simultaneous first sync can insert the UUID after the initial SELECT.
+      // Recheck ownership before committing any changes made by that upsert.
+      const stored = owner || (await queries.runOn(client, 'app-field-entry-lock', [entry.entry_id])).rows[0];
+      checkEntryOwner(stored, userId);
+
+      const applied = q9.rowCount > 0;
+      if (!applied && !entry.photo) return { applied, reviewStatus: stored.review_status };
+      const { rows: photos } = entry.photo
+        ? await queries.runOn(client, 'app-field-entry-photos', [entry.entry_id])
+        : { rows: [] };
+      if (!applied && !photos.length) {
+        throw photoError('This entry has a newer version. Reopen it and save it again to send the photo.');
+      }
 
       // Replace this entry's metrics with the newer version's, in the same transaction.
-      await queries.runOn(client, 'app-entry-metrics-delete', [entry.entry_id]);
-      for (const m of entry.metrics) {
-        await queries.runOn(client, 'app-entry-metric-insert', [entry.entry_id, m.metric_type_id, m.value]);
-      }
+      if (applied) {
+        await queries.runOn(client, 'app-entry-metrics-delete', [entry.entry_id]);
+        for (const m of entry.metrics) {
+          await queries.runOn(client, 'app-entry-metric-insert', [entry.entry_id, m.metric_type_id, m.value]);
+        }
 
-      // Consent is a record of what a person agreed to, so it is added, never replaced:
-      // only people not already on the entry are inserted.
-      const { rows: existing } = await queries.runOn(client, 'app-entry-consent-names', [entry.entry_id]);
-      const have = new Set(existing.map((r) => r.person_name.toLowerCase()));
-      for (const c of entry.consents) {
-        if (have.has(c.person_name.toLowerCase())) continue;
-        await queries.runOn(client, 'app-entry-consent-insert', [entry.entry_id, c.person_name, c.is_minor, c.guardian_name, entry.recorded_at]);
+        if (entry.consent_scope === 'story' || (entry.consent_scope === 'both' && photos.length)) {
+          // A photo-only consent is never reused as story consent on a later edit.
+          const { rows: existing } = await queries.runOn(client, 'app-field-photo-consents', [entry.entry_id]);
+          const have = new Set(existing.filter((row) => row.consent_scope !== 'photo').map((row) => row.person_name.toLowerCase()));
+          for (const c of entry.consents) {
+            if (have.has(c.person_name.toLowerCase())) continue;
+            await queries.runOn(client, 'app-entry-consent-insert', [entry.entry_id, c.person_name, c.is_minor, c.guardian_name, entry.recorded_at]);
+          }
+        }
       }
-      return { applied: true, created: owner.length === 0 };
+      if (entry.photo) await attachPhoto(client, entry, photos);
+      return { applied, created: !owner, reviewStatus: stored.review_status, photoSaved: Boolean(entry.photo) };
     });
 
-    if (result.forbidden) {
-      return reply(res, 403, { status: 'forbidden', message: 'This entry belongs to another staff member and was not changed.' });
-    }
     return reply(res, 200, {
       status: 'synced',
       entry_id: entry.entry_id,
       applied: result.applied,
       outcome: !result.applied ? 'already_current' : result.created ? 'created' : 'updated',
       review_status: result.applied ? 'pending' : result.reviewStatus,
+      photo_saved: result.photoSaved === true,
     });
   } catch (err) {
+    if (err.code === 'ENTRY_OWNER') {
+      return reply(res, 403, { status: 'forbidden', message: err.message });
+    }
+    if (err.code === 'PHOTO_INVALID') {
+      return reply(res, 400, { status: 'invalid', errors: { photo: err.message } });
+    }
     // The phone keeps the entry and retries later; the details go to the server log only.
     console.error('[field/sync]', err);
     return reply(res, 500, { status: 'error', message: 'The server could not save this entry. It will try again.' });

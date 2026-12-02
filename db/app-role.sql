@@ -41,6 +41,7 @@ GRANT SELECT ON entry_metric TO srca_web;        -- Q1, Q2, Q15, review queue
 GRANT INSERT, DELETE ON entry_metric TO srca_web;
 GRANT SELECT ON result_baseline TO srca_web;     -- Q1
 GRANT SELECT ON photo, photo_consent TO srca_web;-- Q4
+GRANT INSERT ON photo, photo_consent TO srca_web;-- Field photo sync
 GRANT SELECT ON content_item, content_version TO srca_web; -- Q5
 GRANT SELECT ON inquiry, inquiry_type, inquiry_focus_area TO srca_web; -- Q7, Q8
 GRANT SELECT ON crm_account, crm_status TO srca_web;       -- Q7, Q16

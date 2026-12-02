@@ -65,7 +65,8 @@
       const bd = badge(rec);
       list.append(card({
         title: `${rec.display.type}: ${rec.display.project}`,
-        meta: `${day(rec.payload.entry_date)} · saved ${new Date(rec.updated_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+        meta: `${day(rec.payload.entry_date)} · saved ${new Date(rec.updated_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+          + (rec.payload.photo || rec.photo_saved ? ' · Photo included' : ''),
         badgeCls: bd.cls,
         badgeText: bd.text,
         detail: rec.status === 'failed' ? rec.last_error : null,
