@@ -80,11 +80,20 @@ GRANT INSERT ON audit_log TO srca_web;
 -- entry was approved/returned and when. NOT detail, actor or ip_hash. [extra, not from class: column-level GRANT]
 GRANT SELECT (entity_table, entity_id, action, occurred_at) ON audit_log TO srca_web;
 
+-- Inquiry dashboard (feature/dashboardandCSV, 2026-12-02). Column-level UPDATEs, so the app
+-- can change only these fields and never rewrite an inquiry's message or an account's name.
+GRANT UPDATE (closed_at, closed_by) ON inquiry TO srca_web;          -- app-inquiry-close
+GRANT UPDATE (crm_status_id, owner_user_id) ON crm_account TO srca_web; -- app-account-status-update, app-account-owner-update
+GRANT SELECT, INSERT ON crm_note TO srca_web;                        -- app-note-insert, app-inquiry-notes
+GRANT INSERT ON email_message TO srca_web;                           -- app-reply-insert (SELECT already granted above)
+
 -- Identity sequences for the tables the app inserts into with a generated id.
 -- (field_entry ids are client-generated UUIDs, so it needs no sequence.)
 GRANT USAGE ON SEQUENCE contact_contact_id_seq TO srca_web;     -- Q6
 GRANT USAGE ON SEQUENCE audit_log_audit_id_seq TO srca_web;     -- Q11, Q16
 GRANT USAGE ON SEQUENCE crm_account_account_id_seq TO srca_web; -- app-account-insert
 GRANT USAGE ON SEQUENCE inquiry_inquiry_id_seq TO srca_web;     -- app-inquiry-insert
+GRANT USAGE ON SEQUENCE crm_note_note_id_seq TO srca_web;       -- app-note-insert
+GRANT USAGE ON SEQUENCE email_message_email_id_seq TO srca_web; -- app-reply-insert
 
 -- No DELETE anywhere: no current query deletes a row.

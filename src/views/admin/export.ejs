@@ -1,0 +1,24 @@
+<%#
+  CRM export (admin only). The page explains; the download is a POST with the CSRF token,
+  so another site cannot trigger an export. Each export writes one audit_log row.
+%>
+<div class="staff-page">
+  <div class="staff-page__head">
+    <h1>CRM export</h1>
+    <p class="staff-page__intro">Download every CRM account and its contacts as a CSV file that opens in Excel, Google Sheets or any spreadsheet program.</p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <section aria-labelledby="export-title">
+    <h2 id="export-title" class="staff-section-title">What the file holds</h2>
+    <p>One row per contact: account, organization (yes or no), CRM status, owner, contact name, email and country. It contains personal details, so keep the file somewhere private and delete it when you are done.</p>
+    <p>Every export is recorded in the audit log with your name and the time.</p>
+    <form method="post" action="/admin/export">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <button class="button" type="submit">Download CSV</button>
+    </form>
+  </section>
+</div>
