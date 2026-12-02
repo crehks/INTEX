@@ -15,6 +15,13 @@ require('dotenv').config();
 const env = process.env;
 const useStubs = env.USE_STUBS === 'true';
 
+// Email has its own switch so real mail can go live before S3 and MFA exist.
+// MAIL_STUB=false sends through Resend (needs RESEND_API_KEY). Unset, it follows
+// USE_STUBS, so existing setups behave exactly as before.
+const useMailStub = env.MAIL_STUB === undefined || env.MAIL_STUB.trim() === ''
+  ? useStubs
+  : env.MAIL_STUB.trim() === 'true';
+
 // Parse application database credentials supplied by AWS Secrets Manager.
 // Elastic Beanstalk resolves DB_CREDENTIALS before starting the application.
 // The application receives the complete JSON secret as an environment variable.
@@ -56,11 +63,13 @@ const alwaysRequired = [
 ];
 
 // Only needed once real integrations are switched on (USE_STUBS=false).
-const requiredWithoutStubs = ['RESEND_API_KEY', 'S3_BUCKET', 'MFA_ENC_KEY'];
+const requiredWithoutStubs = ['S3_BUCKET', 'MFA_ENC_KEY'];
 
-const required = useStubs
-  ? alwaysRequired
-  : [...alwaysRequired, ...requiredWithoutStubs];
+const required = [
+  ...alwaysRequired,
+  ...(useStubs ? [] : requiredWithoutStubs),
+  ...(useMailStub ? [] : ['RESEND_API_KEY']),
+];
 
 const missing = required.filter(
   (name) => !env[name] || env[name].trim() === ''
@@ -116,6 +125,7 @@ module.exports = {
   sessionSecret: env.SESSION_SECRET,
   publicBaseUrl: env.PUBLIC_BASE_URL,
   useStubs,
+  useMailStub,
 
   db: {
     host: env.DB_HOST,
