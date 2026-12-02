@@ -1,0 +1,69 @@
+<%#
+  Photos and consent: every consent a field worker recorded, who it covers, what depends on
+  it, and a Withdraw action with a required note. Withdrawal is a form POST (CSRF token); the
+  note box opens with <details>, like "Return with a note" on the review queue.
+%>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const day = (d) => new Date(d).toLocaleDateString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric' });
+  const scopeWord = { photo: 'Photo', story: 'Story', both: 'Photo and story' };
+  const noDb = typeof dbDown !== 'undefined' && dbDown;
+  const active = consents.filter((c) => !c.withdrawn_at).length;
+%>
+<div class="staff-page">
+  <div class="staff-page__head">
+    <h1>Photos and consent</h1>
+    <p class="staff-page__intro">Who agreed to be photographed or written about, and when. Withdrawing consent takes their photos and any story about them off the public site straight away.</p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <% if (noDb) { %>
+    <div class="notice" role="status"><p class="notice__title">No data yet</p><p><%= dbDown %></p></div>
+  <% } else { %>
+    <p class="inquiries__count" data-metric="consent-rows"><%= consents.length %> consent <%= consents.length === 1 ? 'record' : 'records' %>, <%= active %> active. <span data-metric="public-photos"><%= publicPhotoCount %></span> <%= publicPhotoCount === 1 ? 'photo meets' : 'photos meet' %> the public rules (approved entry, uploaded, consent, none withdrawn).</p>
+    <div class="notice" role="note">
+      <p class="notice__title">What this list controls</p>
+      <p>Stories published under Updates and results, and photos stored with field entries. The photos built into the Home page are fixed files chosen by the site team and are not controlled from here.</p>
+    </div>
+
+    <% if (consents.length === 0) { %>
+      <div class="notice" role="note"><p class="notice__title">No consent recorded yet</p><p>Consent appears here when a field worker records a story or a photo with someone's agreement.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Person</th><th scope="col">Covers</th><th scope="col">Entry</th><th scope="col">Agreed</th><th scope="col">Used by</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            <% consents.forEach((c) => { %>
+              <tr id="consent-<%= c.consent_id %>" data-consent="<%= c.consent_id %>" data-withdrawn="<%= Boolean(c.withdrawn_at) %>">
+                <td><%= c.person_name %><%= c.is_minor ? ' (under 18)' : '' %><% if (c.is_minor) { %><br><span class="table__sub">Guardian: <%= c.guardian_name %></span><% } %></td>
+                <td><%= scopeWord[c.consent_scope] %></td>
+                <td><%= c.entry_type %>, <%= c.project %><br><span class="table__sub"><%= c.entry_date %></span></td>
+                <td><%= day(c.consented_at) %></td>
+                <td><%= c.photos %> <%= Number(c.photos) === 1 ? 'photo' : 'photos' %>, <%= c.stories %> live <%= Number(c.stories) === 1 ? 'story' : 'stories' %></td>
+                <td>
+                  <% if (c.withdrawn_at) { %>
+                    <strong>Withdrawn</strong> <%= day(c.withdrawn_at) %><%= c.withdrawn_by_name ? ` by ${c.withdrawn_by_name}` : '' %><br><span class="table__sub"><%= c.withdrawal_note %></span>
+                  <% } else { %>
+                    Active
+                    <details class="review-card__return">
+                      <summary class="button button--quiet">Withdraw</summary>
+                      <form method="post" action="/admin/photos/<%= c.consent_id %>/withdraw" class="review-card__return-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                        <label class="field__label" for="note-<%= c.consent_id %>">Why, and who asked?</label>
+                        <textarea class="field__input" id="note-<%= c.consent_id %>" name="withdrawal_note" rows="3" minlength="5" maxlength="300" required></textarea>
+                        <button class="button button--quiet" type="submit">Withdraw consent</button>
+                      </form>
+                    </details>
+                  <% } %>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } %>
+</div>

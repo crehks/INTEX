@@ -1,0 +1,61 @@
+<%#
+  New content item. A story must point at a Story field entry and a business profile at a
+  business (the schema's CHECKs); both dropdowns are always shown, the server only requires
+  the one that matches the chosen type. Plain form POST, no JavaScript.
+%>
+<%
+  const err = (k) => (errors && errors[k]) || '';
+  const bad = (k) => (err(k) ? ' aria-invalid="true"' : '');
+%>
+<div class="staff-page">
+  <p class="staff-page__back"><a href="/admin/updates">&larr; All items</a></p>
+  <div class="staff-page__head">
+    <h1>New item</h1>
+    <p class="staff-page__intro">It is saved as a draft. Nothing is public until you publish it.</p>
+  </div>
+  <% if (typeof flash !== 'undefined' && flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="alert"><%= flash.message %></p>
+  <% } %>
+  <% if (Object.keys(errors).length) { %>
+    <p class="form-message form-message--error" role="alert">Fix the <%= Object.keys(errors).length === 1 ? 'problem' : 'problems' %> marked below. Nothing was saved.</p>
+  <% } %>
+  <form method="post" action="/admin/updates" class="stack-form stack-form--wide" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+
+    <label class="field__label" for="content_type">Type</label>
+    <select class="field__input field__input--short" id="content_type" name="content_type"<%- bad('content_type') %>>
+      <% types.forEach((t) => { %><option value="<%= t.code %>"<%= values.content_type === t.code ? ' selected' : '' %>><%= t.label %></option><% }) %>
+    </select>
+    <% if (err('content_type')) { %><span class="field__error"><%= err('content_type') %></span><% } %>
+
+    <label class="field__label" for="slug">Web address ending</label>
+    <input class="field__input field__input--short" id="slug" name="slug" type="text" maxlength="120" value="<%= values.slug %>" aria-describedby="slug-help"<%- bad('slug') %>>
+    <span class="table__sub" id="slug-help">Lowercase letters, numbers and hyphens, for example water-at-home. It becomes /updates/water-at-home.</span>
+    <% if (err('slug')) { %><span class="field__error"><%= err('slug') %></span><% } %>
+
+    <label class="field__label" for="entry_id">Story entry <span class="field__optional">stories only</span></label>
+    <select class="field__input" id="entry_id" name="entry_id"<%- bad('entry_id') %>>
+      <option value="">Choose a story entry</option>
+      <% stories.forEach((s) => { %><option value="<%= s.entry_id %>"<%= values.entry_id === s.entry_id ? ' selected' : '' %>><%= s.project %>, <%= s.entry_date %> (<%= s.review_status %>)</option><% }) %>
+    </select>
+    <% if (err('entry_id')) { %><span class="field__error"><%= err('entry_id') %></span><% } %>
+
+    <label class="field__label" for="project_id">Business <span class="field__optional">business profiles only</span></label>
+    <select class="field__input" id="project_id" name="project_id"<%- bad('project_id') %>>
+      <option value="">Choose a business</option>
+      <% projects.forEach((p) => { %><option value="<%= p.project_id %>"<%= String(p.project_id) === values.project_id ? ' selected' : '' %>><%= p.name %></option><% }) %>
+    </select>
+    <% if (err('project_id')) { %><span class="field__error"><%= err('project_id') %></span><% } %>
+
+    <label class="field__label" for="title">Title</label>
+    <input class="field__input" id="title" name="title" type="text" maxlength="200" value="<%= values.title %>"<%- bad('title') %>>
+    <% if (err('title')) { %><span class="field__error"><%= err('title') %></span><% } %>
+
+    <label class="field__label" for="body">Text</label>
+    <textarea class="field__input field__input--long" id="body" name="body" rows="10" maxlength="6000" aria-describedby="body-help"<%- bad('body') %>><%= values.body %></textarea>
+    <span class="table__sub" id="body-help">Plain text only. A blank line starts a new paragraph. Anything that looks like web code is shown as typed.</span>
+    <% if (err('body')) { %><span class="field__error"><%= err('body') %></span><% } %>
+
+    <button class="button" type="submit">Save as draft</button>
+  </form>
+</div>

@@ -534,17 +534,249 @@ router.get('/admin/users', requireRole(ACCESS.staffAccounts), placeholder(
 // Tabs from the team design notes (manage inquiries, the Lite CRM, publish updates and
 // results, photo/consent management). Behind their intended role rules now; the tools
 // themselves are later passes. Inquiries already save from the public form (POST /contact).
+// ---------- Updates and results: the CMS (editor and admin) ----------
+// An item (content_item) has numbered versions (content_version). Saving an edit ALWAYS
+// adds a new DRAFT version; nothing a visitor sees changes until someone presses Publish.
+// Publish makes the chosen draft the live version and archives the one that was live, in
+// one transaction, so an item never has two published versions (Q5 reads every
+// published row). Editors and admins may both publish (brief: "editor or admin").
+
+const CONTENT_TYPES = [
+  { code: 'story', label: 'Story' },
+  { code: 'page', label: 'Page' },
+  { code: 'business_profile', label: 'Business profile' },
+  { code: 'block', label: 'Block (part of a page, not shown on its own)' },
+];
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const BODY_MAX = 6000; // the app-wide form limit is 10 KB (app.js), so a body must fit under it
+
+// Test accounts have no app_user row (created_by / published_by must point at one).
+const refuseTestTo = (backTo, what) => (req, res, next) => {
+  if (!req.user.isTest) return next();
+  setFlash(req, 'error', `Test accounts can look around but cannot ${what}. Sign in with a real staff account to do that.`);
+  return res.redirect(backTo(req));
+};
+
+// Title + body checks shared by "create" and "save a new draft".
+function readVersionFields(body) {
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const text = typeof body.body === 'string' ? body.body.replace(/\r\n/g, '\n').trim() : '';
+  const errors = {};
+  if (!title) errors.title = 'Enter a title.';
+  else if (title.length > 200) errors.title = 'Keep the title under 200 characters.';
+  if (!text) errors.body = 'Write the text.';
+  else if (text.length > BODY_MAX) errors.body = `Keep the text under ${BODY_MAX} characters.`;
+  return { title, text, errors };
+}
+
+router.get('/admin/updates', requireRole(ACCESS.content), async (req, res, next) => {
+  const view = { layout: 'layouts/admin', title: 'Updates and results', flash: takeFlash(req) };
+  try {
+    res.render('admin/updates', { ...view, items: await queries.run('app-content-list'), types: CONTENT_TYPES });
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    res.render('admin/updates', { ...view, items: [], types: CONTENT_TYPES, dbDown: DB_DOWN_MESSAGE });
+  }
+});
+
+async function loadNewForm(values, errors, status) {
+  const [stories, projects] = await Promise.all([queries.run('app-content-story-entries'), queries.run('app-content-projects')]);
+  return { layout: 'layouts/admin', title: 'New item', types: CONTENT_TYPES, stories, projects, values, errors, status };
+}
+
+router.get('/admin/updates/new', requireRole(ACCESS.content), async (req, res, next) => {
+  try {
+    const data = await loadNewForm({ content_type: 'story', slug: '', title: '', body: '', entry_id: '', project_id: '' }, {});
+    res.render('admin/update-new', { ...data, flash: takeFlash(req) });
+  } catch (err) { next(err); }
+});
+
+router.post('/admin/updates', requireRole(ACCESS.content), refuseTestTo(() => '/admin/updates', 'create items'), async (req, res, next) => {
+  try {
+    const raw = (k) => (typeof req.body[k] === 'string' ? req.body[k].trim() : '');
+    const values = { content_type: raw('content_type'), slug: raw('slug'), title: raw('title'), body: raw('body'), entry_id: raw('entry_id'), project_id: raw('project_id') };
+    const { title, text, errors } = readVersionFields(req.body);
+    const stories = await queries.run('app-content-story-entries');
+    const projects = await queries.run('app-content-projects');
+
+    if (!CONTENT_TYPES.some((t) => t.code === values.content_type)) errors.content_type = 'Choose a type.';
+    if (!values.slug) errors.slug = 'Enter a slug (the last part of the web address).';
+    else if (values.slug.length < 3 || values.slug.length > 120 || !SLUG_PATTERN.test(values.slug)) errors.slug = 'Use 3 to 120 lowercase letters, numbers and single hyphens, for example water-at-home.';
+    else if ((await queries.run('app-content-slug-taken', [values.slug])).length) errors.slug = 'That slug is already used by another item. Choose a different one.';
+    let entryId = null;
+    let projectId = null;
+    if (values.content_type === 'story') {
+      if (!isUuid(values.entry_id) || !stories.some((s) => s.entry_id === values.entry_id)) errors.entry_id = 'Choose the story entry this is about.';
+      else entryId = values.entry_id;
+    }
+    if (values.content_type === 'business_profile') {
+      const found = projects.find((p) => String(p.project_id) === values.project_id);
+      if (!found) errors.project_id = 'Choose the business this profile describes.';
+      else projectId = found.project_id;
+    }
+
+    if (Object.keys(errors).length) {
+      return res.status(400).render('admin/update-new', { layout: 'layouts/admin', title: 'New item', types: CONTENT_TYPES, stories, projects, values, errors, flash: null });
+    }
+    let contentId;
+    try {
+      contentId = await queries.withTransaction(async (client) => {
+        const { rows } = await queries.runOn(client, 'app-content-item-insert', [values.content_type, values.slug, projectId, entryId]);
+        await queries.runOn(client, 'app-content-version-insert', [rows[0].content_id, 1, title, text, req.user.user_id]);
+        return rows[0].content_id;
+      });
+    } catch (err) {
+      if (err.code !== '23505') throw err; // two people took the slug at the same moment
+      errors.slug = 'That slug is already used by another item. Choose a different one.';
+      return res.status(400).render('admin/update-new', { layout: 'layouts/admin', title: 'New item', types: CONTENT_TYPES, stories, projects, values, errors, flash: null });
+    }
+    setFlash(req, 'ok', 'Item created as a draft. Review it, then publish when it is ready.');
+    return res.redirect(`/admin/updates/${contentId}`);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+async function loadItem(req, res, next) {
+  if (!ID_PATTERN.test(req.params.id) || Number(req.params.id) > INT_MAX) return next('route');
+  try {
+    const [item] = await queries.run('app-content-item', [Number(req.params.id)]);
+    if (!item) return next('route');
+    req.item = item;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+const itemPath = (item) => `/admin/updates/${item.content_id}`;
+
+router.get('/admin/updates/:id', requireRole(ACCESS.content), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    const versions = await queries.run('app-content-versions', [item.content_id]);
+    const live = versions.find((v) => v.status === 'published') || null;
+    const newest = versions[0];
+    // Is the live version actually on the public site? Stories also need an approved entry
+    // and consent (app-public-content-one), so "published" can still mean "hidden".
+    const visible = live ? (await queries.run('app-public-content-one', [item.slug])).length > 0 : false;
+    res.render('admin/update-edit', {
+      layout: 'layouts/admin', title: newest.title || item.slug,
+      item, versions, live, newest, visible, values: null, errors: {}, flash: takeFlash(req),
+    });
+  } catch (err) { next(err); }
+});
+
+// Save an edit: a NEW draft version (the live one is untouched until Publish).
+router.post('/admin/updates/:id', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'save changes'), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    const { title, text, errors } = readVersionFields(req.body);
+    if (Object.keys(errors).length) {
+      const versions = await queries.run('app-content-versions', [item.content_id]);
+      const live = versions.find((v) => v.status === 'published') || null;
+      const visible = live ? (await queries.run('app-public-content-one', [item.slug])).length > 0 : false;
+      return res.status(400).render('admin/update-edit', {
+        layout: 'layouts/admin', title: versions[0].title || item.slug,
+        item, versions, live, newest: versions[0], visible, values: { title, body: text }, errors, flash: null,
+      });
+    }
+    try {
+      await queries.withTransaction(async (client) => {
+        const { rows } = await queries.runOn(client, 'app-content-version-next', [item.content_id]);
+        await queries.runOn(client, 'app-content-version-insert', [item.content_id, rows[0].next_no, title, text, req.user.user_id]);
+      });
+      setFlash(req, 'ok', 'Saved as a new draft. The public site has not changed; publish the draft to make it live.');
+    } catch (err) {
+      if (err.code !== '23505') throw err; // another editor saved the same version number at the same moment
+      setFlash(req, 'error', 'Someone else saved this item at the same moment. Check the newest version below, then save again.');
+    }
+    return res.redirect(itemPath(item));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Publish a draft: archive the live version, then make this one live, in one transaction.
+router.post('/admin/updates/:id/publish', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'publish'), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    const versionId = typeof req.body.version_id === 'string' && /^[1-9]\d{0,17}$/.test(req.body.version_id) ? req.body.version_id : null;
+    if (!versionId) {
+      setFlash(req, 'error', 'Choose a draft to publish.');
+      return res.redirect(itemPath(item));
+    }
+    try {
+      await queries.withTransaction(async (client) => {
+        await queries.runOn(client, 'app-content-archive-live', [item.content_id]);
+        const { rows } = await queries.runOn(client, 'app-content-publish', [versionId, item.content_id, req.user.user_id]);
+        if (!rows.length) throw Object.assign(new Error('not a draft'), { code: 'NOT_A_DRAFT' }); // rolls the archive back too
+      });
+      setFlash(req, 'ok', 'Published. The earlier live version is kept in the history as archived.');
+    } catch (err) {
+      if (err.code !== 'NOT_A_DRAFT') throw err;
+      setFlash(req, 'error', 'That version is not a draft of this item (it may already be published). Nothing was changed.');
+    }
+    return res.redirect(itemPath(item));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Take the live version off the public site (it stays in the history as archived).
+router.post('/admin/updates/:id/unpublish', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'unpublish'), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    const rows = await queries.run('app-content-unpublish', [item.content_id]);
+    setFlash(req, rows.length ? 'ok' : 'error', rows.length ? 'Taken off the public site. The text is kept in the history.' : 'Nothing was live, so nothing changed.');
+    return res.redirect(itemPath(item));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// ---------- Photos and consent (editor and admin) ----------
+// Lists every consent a field worker recorded. Withdrawing one stamps withdrawn_at (Q12),
+// which removes the people's photos from Q4 and any published story from the public pages
+// (app-public-content). Consent rows are never deleted: the withdrawal itself is the record.
+router.get('/admin/photos', requireRole(ACCESS.photosConsent), async (req, res, next) => {
+  const view = { layout: 'layouts/admin', title: 'Photos and consent', flash: takeFlash(req) };
+  try {
+    const [consents, publicPhotos] = await Promise.all([queries.run('app-consent-list'), queries.run('q04')]);
+    res.render('admin/photos', { ...view, consents, publicPhotoCount: publicPhotos.length });
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    res.render('admin/photos', { ...view, consents: [], publicPhotoCount: 0, dbDown: DB_DOWN_MESSAGE });
+  }
+});
+
+router.post('/admin/photos/:id/withdraw', requireRole(ACCESS.photosConsent), refuseTestTo(() => '/admin/photos', 'withdraw consent'), async (req, res, next) => {
+  try {
+    const id = req.params.id;
+    const note = typeof req.body.withdrawal_note === 'string' ? req.body.withdrawal_note.trim() : '';
+    if (!isUuid(id)) { setFlash(req, 'error', 'That consent could not be found.'); return res.redirect('/admin/photos'); }
+    if (note.length < 5 || note.length > 300) {
+      setFlash(req, 'error', 'To withdraw consent, write a short note (5 to 300 characters) saying why and who asked.');
+      return res.redirect(`/admin/photos#consent-${id}`);
+    }
+    const [consent] = await queries.run('app-consent-one', [id]);
+    if (!consent) { setFlash(req, 'error', 'That consent could not be found.'); return res.redirect('/admin/photos'); }
+    if (consent.withdrawn_at) { setFlash(req, 'error', 'That consent was already withdrawn. Nothing was changed.'); return res.redirect('/admin/photos'); }
+    await queries.withTransaction(async (client) => {
+      // Q12 as written ($1 consent, $2 who, $3 note); rowCount tells us whether it changed a row.
+      const result = await queries.runOn(client, 'q12', [id, req.user.user_id, note]);
+      if (result.rowCount !== 1) return;
+      await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'withdraw_consent', 'consent', id, 'Consent withdrawn']);
+    });
+    setFlash(req, 'ok', `Consent withdrawn for ${consent.person_name}. Their photos and any story about them are off the public site now.`);
+    return res.redirect('/admin/photos');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/admin/crm', requireRole(ACCESS.crm), placeholder(
   'Lite CRM',
   'Partners, donors and everyone who has sent an inquiry: notes, extra contacts, an owner and a status from New to Partner/Donor. Built in a later pass.',
-));
-router.get('/admin/updates', requireRole(ACCESS.content), placeholder(
-  'Updates and results',
-  'Edit public pages, results, business profiles and stories as drafts, then publish them, with version history. Built in a later pass.',
-));
-router.get('/admin/photos', requireRole(ACCESS.photosConsent), placeholder(
-  'Photos and consent',
-  'Who agreed to each photo and story, and when. Withdraw an item to take it off the public site. Built in a later pass.',
 ));
 
 module.exports = router;

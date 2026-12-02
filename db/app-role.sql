@@ -87,6 +87,10 @@ GRANT UPDATE (crm_status_id, owner_user_id) ON crm_account TO srca_web; -- app-a
 GRANT SELECT, INSERT ON crm_note TO srca_web;                        -- app-note-insert, app-inquiry-notes
 GRANT INSERT ON email_message TO srca_web;                           -- app-reply-insert (SELECT already granted above)
 
+-- CMS and consent withdrawal (feature/CMSconsentandprivacy, 2026-12-02).
+GRANT INSERT ON content_item, content_version TO srca_web;                  -- app-content-item-insert, app-content-version-insert
+GRANT UPDATE (status, published_by, published_at) ON content_version TO srca_web; -- publish / archive / unpublish only; title and body are never rewritten
+
 -- Identity sequences for the tables the app inserts into with a generated id.
 -- (field_entry ids are client-generated UUIDs, so it needs no sequence.)
 GRANT USAGE ON SEQUENCE contact_contact_id_seq TO srca_web;     -- Q6
@@ -94,6 +98,8 @@ GRANT USAGE ON SEQUENCE audit_log_audit_id_seq TO srca_web;     -- Q11, Q16
 GRANT USAGE ON SEQUENCE crm_account_account_id_seq TO srca_web; -- app-account-insert
 GRANT USAGE ON SEQUENCE inquiry_inquiry_id_seq TO srca_web;     -- app-inquiry-insert
 GRANT USAGE ON SEQUENCE crm_note_note_id_seq TO srca_web;       -- app-note-insert
+GRANT USAGE ON SEQUENCE content_item_content_id_seq TO srca_web;       -- app-content-item-insert
+GRANT USAGE ON SEQUENCE content_version_version_id_seq TO srca_web;    -- app-content-version-insert
 GRANT USAGE ON SEQUENCE email_message_email_id_seq TO srca_web; -- app-reply-insert
 
 -- No DELETE anywhere: no current query deletes a row.

@@ -247,14 +247,53 @@ router.get('/contact/thanks', (req, res) => {
   return res.render('public/thanks', { title: 'Message sent', thanks, paths: content.paths });
 });
 
+// ---------- Updates (published stories, pages and business profiles) ----------
+// Reads app-public-content, not Q5 directly: Q5 lists every published version, including a
+// story whose people have since withdrawn consent. This query applies the consent rules, so
+// withdrawing consent removes the story from /updates and /updates/:slug at once. Drafts and
+// archived versions are never selected. Text is shown escaped (views/public/update.ejs).
+const TYPE_WORDS = { story: 'Story', page: 'Page', business_profile: 'Business' };
+
+router.get('/updates', async (req, res, next) => {
+  try {
+    const items = await queries.run('app-public-content');
+    res.render('public/updates', { title: 'Updates', items, typeWords: TYPE_WORDS });
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    res.status(503).render('public/updates', { title: 'Updates', items: [], typeWords: TYPE_WORDS, dbDown: true });
+  }
+});
+
+router.get('/updates/:slug', async (req, res, next) => {
+  // A slug is lowercase letters, numbers and hyphens (the admin form enforces it), so
+  // anything else cannot exist and skips the database.
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(req.params.slug) || req.params.slug.length > 120) return next();
+  try {
+    const [item] = await queries.run('app-public-content-one', [req.params.slug]);
+    if (!item) return next(); // not published, hidden by consent, or no such slug: the 404 page
+    return res.render('public/update', { title: item.title, item, typeWords: TYPE_WORDS });
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    return res.status(503).render('error', { title: 'Try again soon', message: 'This update cannot load right now because the database is not connected. Try again in a few minutes.' });
+  }
+});
+
+// ---------- Where the money goes ----------
+// The same content as the Home section (org.oversight in src/content.js). No dollar
+// amounts: SR&C has not given us real figures, and the sample rows in the database must
+// never be shown as if they were. No donation or payment of any kind happens here.
+router.get('/accountability', (req, res) => {
+  res.render('public/accountability', { title: 'Where the money goes' });
+});
+
+router.get('/privacy', (req, res) => res.render('public/privacy', { title: 'Privacy' }));
+
 // Placeholder pages. Each comment names the build step that owns the real page
 // (see PROTOTYPE_HANDOFF.md section 7a and the Trello board).
 const placeholders = [
   { path: '/about', title: 'About SR&C', intro: 'Who we are, our leadership, legal status and partners. For now, see the About section on the home page.' },
   { path: '/our-work', title: 'Our work', intro: 'Education, clean water and shelter, and job creation. For now, see Our work on the home page.' },
   { path: '/businesses', title: 'SR&C businesses', intro: 'The businesses SR&C runs to create local jobs: a cafe and shave-ice shop, and farming and gardens.' },
-  { path: '/accountability', title: 'Where the money goes', intro: 'How funds are allocated, with published reports. For now, see Where the money goes on the home page.' },
-  { path: '/privacy', title: 'Privacy', intro: 'What information SR&C collects, why, and how to withdraw consent.' },
   // After the Musts are stable: Leaflet + OpenStreetMap from Q3, village-level points only. Should.
   { path: '/impact-map', title: 'Impact map', intro: 'Where SR&C works, shown at village level.' },
 ];

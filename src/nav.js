@@ -11,9 +11,10 @@ module.exports = [
   { href: '/#our-work', label: 'Our work', built: true, section: 'our-work' },
   { href: '/#about', label: 'About', built: true, section: 'about' },
   { href: '/#accountability', label: 'Where the money goes', built: true, section: 'accountability' },
+  { href: '/updates', label: 'Updates', built: true },
   { href: '/contact', label: 'Contact', built: true },
   { href: '/businesses', label: 'Businesses', built: false },
   { href: '/impact-map', label: 'Impact map', built: false },
-  { href: '/privacy', label: 'Privacy', built: false, footerOnly: true },
+  { href: '/privacy', label: 'Privacy', built: true, footerOnly: true },
   { href: '/get-involved', label: 'Get involved', built: true, isAction: true },
 ];
