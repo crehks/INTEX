@@ -1,0 +1,110 @@
+<%#
+  Inquiry list (Q7) with four GET filters, newest first. A row is marked "No reply in 5+
+  business days" when Q8 lists its inquiry_id. The filter form is a plain GET form, so a
+  filtered list has its own address you can bookmark or share, and needs no JavaScript.
+%>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const noDb = typeof dbDown !== 'undefined' && dbDown;
+  const filtered = [selected.type, selected.status, selected.owner, selected.pillar].some((v) => v !== null && v !== undefined);
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  const names = { type: 'type', status: 'status', owner: 'owner', pillar: 'focus area' };
+%>
+<div class="staff-page inquiries">
+  <div class="staff-page__head">
+    <h1>Inquiries</h1>
+    <p class="staff-page__intro">Every message from the public inquiry form, newest first. An inquiry is flagged when nobody has logged a sent reply 5 business days after it arrived.</p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <% if (noDb) { %>
+    <div class="notice" role="status">
+      <p class="notice__title">No data yet</p>
+      <p><%= noDb ? dbDown : '' %></p>
+    </div>
+  <% } else { %>
+    <% if (ignored.length) { %>
+      <p class="form-message form-message--error" role="alert">The <%= ignored.map((k) => names[k]).join(' and ') %> filter was not a valid choice, so it was ignored. Pick from the lists below.</p>
+    <% } %>
+
+    <form class="filters" method="get" action="/admin/inquiries" aria-label="Filter inquiries">
+      <div class="filters__field">
+        <label class="field__label" for="f-status">Status</label>
+        <select class="field__input" id="f-status" name="status">
+          <option value="">Any status</option>
+          <% options.statuses.forEach((o) => { %><option value="<%= o.crm_status_id %>"<%= selected.status === o.crm_status_id ? ' selected' : '' %>><%= o.label %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__field">
+        <label class="field__label" for="f-type">Type</label>
+        <select class="field__input" id="f-type" name="type">
+          <option value="">Any type</option>
+          <% options.types.forEach((o) => { %><option value="<%= o.inquiry_type_id %>"<%= selected.type === o.inquiry_type_id ? ' selected' : '' %>><%= o.label %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__field">
+        <label class="field__label" for="f-owner">Owner</label>
+        <select class="field__input" id="f-owner" name="owner">
+          <option value="">Any owner</option>
+          <% options.owners.forEach((o) => { %><option value="<%= o.user_id %>"<%= selected.owner === o.user_id ? ' selected' : '' %>><%= o.display_name %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__field">
+        <label class="field__label" for="f-pillar">Focus area</label>
+        <select class="field__input" id="f-pillar" name="pillar">
+          <option value="">Any focus area</option>
+          <% options.pillars.forEach((o) => { %><option value="<%= o.focus_area_id %>"<%= selected.pillar === o.focus_area_id ? ' selected' : '' %>><%= o.name %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__actions">
+        <button class="button" type="submit">Apply filters</button>
+        <% if (filtered) { %><a class="button button--quiet" href="/admin/inquiries">Clear</a><% } %>
+      </div>
+    </form>
+
+    <p class="inquiries__count" data-metric="inquiry-rows">
+      <%= inquiries.length %> <%= plural(inquiries.length, 'inquiry', 'inquiries') %><%= filtered ? ' match these filters' : '' %>.
+      <% if (overdueShown > 0) { %><strong data-metric="inquiry-overdue-rows"><%= overdueShown %></strong> with no reply after 5 business days<%= filtered ? ` (${overdueTotal} in all)` : '' %>.<% } else { %>None with an overdue reply<%= filtered && overdueTotal > 0 ? ` here (${overdueTotal} in all)` : '' %>.<% } %>
+    </p>
+
+    <% if (inquiries.length === 0) { %>
+      <div class="notice" role="note">
+        <p class="notice__title"><%= filtered ? 'No inquiries match' : 'No inquiries yet' %></p>
+        <p><%= filtered ? 'Try a different combination, or clear the filters.' : 'New messages from the public inquiry form appear here.' %></p>
+      </div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Received</th>
+              <th scope="col">From</th>
+              <th scope="col">Type</th>
+              <th scope="col">Status</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Focus areas</th>
+              <th scope="col">Reply</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% inquiries.forEach((r) => { %>
+              <tr<%= r.overdue ? ' class="table__row--late"' : '' %> data-inquiry="<%= r.inquiry_id %>" data-overdue="<%= r.overdue %>">
+                <td><time datetime="<%= new Date(r.submitted_at).toISOString() %>"><%= when(r.submitted_at) %></time></td>
+                <td><a href="/admin/inquiries/<%= r.inquiry_id %>"><%= r.full_name %></a><br><span class="table__sub"><%= r.account %></span></td>
+                <td><%= r.type %></td>
+                <td><%= r.status %></td>
+                <td><%= r.owner || 'Unassigned' %></td>
+                <td><%= r.pillars || 'None chosen' %></td>
+                <td><% if (r.overdue) { %><span class="flag flag--late">No reply in 5+ business days</span><% } else { %><span class="table__sub">&mdash;</span><% } %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } %>
+</div>
