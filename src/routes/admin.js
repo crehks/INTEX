@@ -227,6 +227,10 @@ router.get('/admin/review', requireRole(ACCESS.reviewQueue), async (req, res, ne
       queries.run('app-review-metrics'),
       queries.run('app-review-consents'),
     ]);
+    // Earlier review of a now-pending entry = it was edited after that review. Optional:
+    // if the audit-read grant is missing (older database), the page still works, no label.
+    const prior = await queries.run('app-review-prior').catch((err) => { console.error('[review/prior]', err.message); return []; });
+    const priorMap = Object.fromEntries(prior.map((r) => [r.entity_id, r]));
     // Attach each entry's metric values and consent rows (two small queries plus a
     // grouping here, instead of one wide query that repeats every entry per metric).
     const byEntry = (rows) => rows.reduce((map, r) => {
@@ -235,7 +239,7 @@ router.get('/admin/review', requireRole(ACCESS.reviewQueue), async (req, res, ne
     }, {});
     const metricMap = byEntry(metrics);
     const consentMap = byEntry(consents);
-    const queue = entries.map((e) => ({ ...e, metrics: metricMap[e.entry_id] || [], consents: consentMap[e.entry_id] || [] }));
+    const queue = entries.map((e) => ({ ...e, prior: priorMap[e.entry_id] || null, metrics: metricMap[e.entry_id] || [], consents: consentMap[e.entry_id] || [] }));
     res.render('admin/review', {
       layout: 'layouts/admin', title: 'Review queue', queue, flash: takeFlash(req),
     });
