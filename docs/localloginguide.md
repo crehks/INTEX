@@ -64,7 +64,7 @@ DB_SSL=false
 USE_STUBS=true
 PUBLIC_BASE_URL=http://localhost:3000
 MAIL_FROM=test@example.org
-AWS_REGION=us-west-2
+AWS_REGION=ap-southeast-2
 ```
 
 If you already have a working `.env` (with a real local database), keep your values and
