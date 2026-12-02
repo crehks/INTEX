@@ -26,7 +26,7 @@ Defined in `db/app-role.sql` only. Since 2026-12-01 the IS 402 schema file `db/s
 |---|---|---|---|
 | RDS master user (`postgres` locally) | LOGIN, schema owner | Only `npm run db:load` and the DBA, via `DB_ADMIN_USER` | Owns every table; can create, drop and grant. Never used by the running app. |
 | `srca_web` | NOLOGIN group | The running app, through a login that is a member | Exactly what Q1-Q16 and the `app-*.sql` queries need (table below). DELETE only on `entry_metric`; no CREATE, no superuser. |
-| `srca_web_login` (AWS) / `srca_web_local` (laptop) | LOGIN, member of `srca_web` | `DB_USER` in Beanstalk / `.env` | Inherits `srca_web` only. Created by hand on RDS: `CREATE ROLE srca_web_login LOGIN PASSWORD '...'; GRANT srca_web TO srca_web_login;` (password in Secrets Manager, never in the repo). `db:load` creates the local one. |
+| `srca_web_login` (AWS) / `srca_web_local` (laptop) | LOGIN, member of `srca_web` | AWS: `username` in the Secrets Manager secret `srcwebsite/prod/db-credentials` (injected by Beanstalk as `DB_CREDENTIALS`) / laptop: `DB_USER` in `.env` | Inherits `srca_web` only. Created by hand on RDS: `CREATE ROLE srca_web_login LOGIN PASSWORD '...'; GRANT srca_web TO srca_web_login;` (username and password stored together in Secrets Manager, never in the repo or Beanstalk properties). `db:load` creates the local one. |
 
 `srca_web` grants (each derived from the queries that use it):
 
