@@ -15,7 +15,7 @@
 // HANDOFF.md as a deployment requirement. express-session prints a warning about
 // MemoryStore when NODE_ENV=production; that warning is expected for this setup.
 //
-// Cookies (IS 403 "the app uses cookies"): the browser only holds "srca.sid", a
+// Cookies (IS 403 "the app uses cookies"): "srca.sid" is a
 // signed, random session id; the values above stay on the server.
 //   httpOnly  - page scripts cannot read it, so an XSS bug cannot steal the session
 //   sameSite  - "lax": not sent on cross-site POSTs (a second layer under the CSRF token)
@@ -23,6 +23,8 @@
 //               and trust proxy = 1 (app.js) lets Express see the original https request.
 const session = require('express-session');
 const config = require('../config');
+const fieldOwnerCookie = 'srca.fieldOwner';
+const fieldCookieOptions = (req) => ({ path: '/field', sameSite: 'lax', secure: req.secure });
 
 module.exports = session({
   name: 'srca.sid',
@@ -39,3 +41,16 @@ module.exports = session({
     maxAge: 8 * 60 * 60 * 1000, // one working day; staff sign in again the next morning
   },
 });
+
+// An offline UI hint for this browser profile. The signed session still authorizes
+// all server requests. Match its expiration and clear the hint on account changes.
+module.exports.setFieldOwner = (req, res, userId) => {
+  res.cookie(fieldOwnerCookie, String(userId), {
+    ...fieldCookieOptions(req),
+    expires: req.session.cookie.expires,
+  });
+};
+
+module.exports.clearFieldOwner = (req, res) => {
+  res.clearCookie(fieldOwnerCookie, fieldCookieOptions(req));
+};

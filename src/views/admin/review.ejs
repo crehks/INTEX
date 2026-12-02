@@ -20,7 +20,9 @@
     <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
   <% } %>
 
-  <% if (typeof dbDown !== 'undefined' && dbDown) { %>
+  <% if (currentUser.isTest) { %>
+    <div class="notice" role="status"><p>Sign in with a staff account to see field entries and photos.</p></div>
+  <% } else if (typeof dbDown !== 'undefined' && dbDown) { %>
     <div class="notice" role="status">
       <p class="notice__title">No data yet</p>
       <p><%= dbDown %></p>
@@ -61,6 +63,14 @@
 
           <h3 class="review-card__sub">Note</h3>
           <p class="review-card__note"><%= e.note || 'No note.' %></p>
+
+          <% if (e.photos.length) { %>
+            <h3 class="review-card__sub">Photo</h3>
+            <% e.photos.forEach((photo) => { %>
+              <img class="review-card__photo" src="/admin/review/photos/<%= photo.photo_id %>.jpg"
+                   alt="<%= photo.alt_text %>" loading="lazy">
+            <% }) %>
+          <% } %>
 
           <% if (e.consents.length || e.type === 'Story') { %>
             <h3 class="review-card__sub">Consent</h3>

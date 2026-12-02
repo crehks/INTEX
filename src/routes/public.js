@@ -12,6 +12,8 @@ const { inquiryLimiter, honeypot } = require('../middleware/rateLimit');
 const { readInquiry, ORG_REQUIRED, GIVING_TYPES, UNIVERSITY_TYPES } = require('../inquiry');
 const content = require('../content');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
+const { isUuid } = require('../fieldEntry');
+const { sendPhoto } = require('../fieldPhoto');
 
 // The contact page with no database: named contacts and dropdowns come from it, so the
 // page shows the office details and a note in place of the form (503: try again later).
@@ -26,19 +28,38 @@ const numberFormat = new Intl.NumberFormat('en');
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const formatDate = (iso) => (iso ? dateFormat.format(new Date(`${iso}T00:00:00Z`)) : null);
 
+// The gallery and direct image requests use the same publication rules. Check
+// again after reading the private file in case consent changed during storage I/O.
+router.get('/field-photos/:id.jpg', async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const id = req.params.id;
+    const [photo] = isUuid(id) ? await queries.run('app-public-field-photos', [id]) : [];
+    return await sendPhoto(res, photo, 'no-store', async () =>
+      (await queries.run('app-public-field-photos', [id])).length > 0);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // Home. Headline results come from Q1 (approved field entries + client baseline),
 // never from typed-in numbers, so the page can only show what the records support.
 router.get('/', async (req, res) => {
   let results = [];
   let areaRows = [];
   let programRows = [];
+  let fieldPhotos = [];
   let resultsError = false;
 
   try {
-    [results, areaRows, programRows] = await Promise.all([
+    [results, areaRows, programRows, fieldPhotos] = await Promise.all([
       queries.run('q01'),
       queries.run('app-focus-areas'),
       queries.run('app-programs'),
+      queries.run('app-public-field-photos', [null]).catch((err) => {
+        console.error('[home] could not load field photos:', err.message);
+        return [];
+      }),
     ]);
     results = results.map((r) => ({
       label: r.headline_label,
@@ -79,12 +100,14 @@ router.get('/', async (req, res) => {
   // 'YYYY-MM-DD' strings sort correctly as plain text.
   const newestIso = results.map((r) => r.asOfIso).filter(Boolean).sort().pop();
 
+  res.set('Cache-Control', 'no-store');
   res.render('public/home', {
     title: null, // Home uses the site name alone as its <title>
     results,
     resultsError,
     focusAreas,
     photoGroups,
+    fieldPhotos,
     photos: content.photos,
     paths: content.paths,
     asOf: formatDate(newestIso),

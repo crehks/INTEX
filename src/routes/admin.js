@@ -8,6 +8,8 @@ const { verifyPassword } = require('../password');
 const { requireLogin, requireRole, hasRole, safeReturnPath } = require('../middleware/auth');
 const { loginLimiter } = require('../middleware/rateLimit');
 const { isUuid } = require('../fieldEntry');
+const { sendPhoto } = require('../fieldPhoto');
+const { setFieldOwner, clearFieldOwner } = require('../middleware/session');
 const testAccounts = require('../testAccounts');
 const { ACCESS } = require('../access');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
@@ -125,7 +127,12 @@ router.post('/admin/login', loginLimiter, async (req, res, next) => {
       req.session.mfaPassed = true;
 
       // Save before redirecting so the next request already sees the signed-in session.
-      return req.session.save((saveErr) => (saveErr ? next(saveErr) : res.redirect(returnTo || homeFor(user.role))));
+      return req.session.save((saveErr) => {
+        if (saveErr) return next(saveErr);
+        if (user.isTest) clearFieldOwner(req, res);
+        else setFieldOwner(req, res, user.user_id);
+        return res.redirect(returnTo || homeFor(user.role));
+      });
     });
   } catch (err) {
     return next(err);
@@ -140,6 +147,7 @@ router.post('/admin/logout', (req, res, next) => {
     if (err) return next(err);
     // Remove the browser's cookie too; the server-side session is already gone.
     res.clearCookie('srca.sid', { httpOnly: true, sameSite: 'lax', secure: req.secure });
+    clearFieldOwner(req, res);
     return res.redirect('/admin/login?signedout=1');
   });
 });
@@ -223,31 +231,50 @@ const isOwnEntryViolation = (err) => err && err.code === '23514' && err.constrai
 const OWN_ENTRY_MESSAGE = 'You recorded this entry, so another editor or admin has to review it. Nothing was changed.';
 
 router.get('/admin/review', requireRole(ACCESS.reviewQueue), async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  const view = { layout: 'layouts/admin', title: 'Review queue' };
+  if (req.user.isTest) return res.render('admin/review', { ...view, queue: [], flash: takeFlash(req) });
   try {
-    const [entries, metrics, consents] = await Promise.all([
+    const [entries, metrics, consents, photos] = await Promise.all([
       queries.run('q10'), // Q10: pending entries, oldest first
       queries.run('app-review-metrics'),
       queries.run('app-review-consents'),
+      queries.run('app-review-photos'),
     ]);
     // Earlier review of a now-pending entry = it was edited after that review. Optional:
     // if the audit-read grant is missing (older database), the page still works, no label.
     const prior = await queries.run('app-review-prior').catch((err) => { console.error('[review/prior]', err.message); return []; });
     const priorMap = Object.fromEntries(prior.map((r) => [r.entity_id, r]));
-    // Attach each entry's metric values and consent rows (two small queries plus a
-    // grouping here, instead of one wide query that repeats every entry per metric).
+    // Attach the related rows without repeating each entry once per metric/person.
     const byEntry = (rows) => rows.reduce((map, r) => {
       (map[r.entry_id] = map[r.entry_id] || []).push(r);
       return map;
     }, {});
     const metricMap = byEntry(metrics);
     const consentMap = byEntry(consents);
-    const queue = entries.map((e) => ({ ...e, prior: priorMap[e.entry_id] || null, metrics: metricMap[e.entry_id] || [], consents: consentMap[e.entry_id] || [] }));
-    res.render('admin/review', {
-      layout: 'layouts/admin', title: 'Review queue', queue, flash: takeFlash(req),
-    });
+    const photoMap = byEntry(photos);
+    const queue = entries.map((e) => ({
+      ...e,
+      prior: priorMap[e.entry_id] || null,
+      metrics: metricMap[e.entry_id] || [],
+      consents: consentMap[e.entry_id] || [],
+      photos: photoMap[e.entry_id] || [],
+    }));
+    res.render('admin/review', { ...view, queue, flash: takeFlash(req) });
   } catch (err) {
     if (!isDbDown(err)) return next(err);
-    res.render('admin/review', { layout: 'layouts/admin', title: 'Review queue', queue: [], dbDown: DB_DOWN_MESSAGE, flash: takeFlash(req) });
+    res.render('admin/review', { ...view, queue: [], dbDown: DB_DOWN_MESSAGE, flash: takeFlash(req) });
+  }
+});
+
+router.get('/admin/review/photos/:id.jpg', requireRole(ACCESS.reviewQueue), async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (req.user.isTest) return res.status(403).end();
+  try {
+    const [photo] = isUuid(req.params.id) ? await queries.run('app-review-photo', [req.params.id]) : [];
+    return await sendPhoto(res, photo, 'private, no-store');
+  } catch (err) {
+    return next(err);
   }
 });
 
@@ -739,7 +766,9 @@ router.post('/admin/updates/:id/unpublish', requireRole(ACCESS.content), refuseT
 // which removes the people's photos from Q4 and any published story from the public pages
 // (app-public-content). Consent rows are never deleted: the withdrawal itself is the record.
 router.get('/admin/photos', requireRole(ACCESS.photosConsent), async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
   const view = { layout: 'layouts/admin', title: 'Photos and consent', flash: takeFlash(req) };
+  if (req.user.isTest) return res.render('admin/photos', { ...view, consents: [], publicPhotoCount: 0 });
   try {
     const [consents, publicPhotos] = await Promise.all([queries.run('app-consent-list'), queries.run('q04')]);
     res.render('admin/photos', { ...view, consents, publicPhotoCount: publicPhotos.length });

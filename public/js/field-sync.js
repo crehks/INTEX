@@ -61,8 +61,8 @@
     } catch (err) {
       return { kind: 'retry', body };
     }
-    if (res.ok && body.status === 'synced') return { kind: 'synced', body };
-    if (res.status === 400) return { kind: 'invalid', body };
+    if (res.ok && body.status === 'synced' && (!entry.photo || body.photo_saved === true)) return { kind: 'synced', body };
+    if (res.status === 400 || res.status === 413) return { kind: 'invalid', body };
     if (res.status === 401) return { kind: 'signedout', body };
     if (res.status === 403 && body.status === 'csrf') return { kind: 'csrf', body };
     if (res.status === 403) return { kind: 'forbidden', body };

@@ -19,6 +19,11 @@
   let entryId = editId || crypto.randomUUID();
   let deviceId = null; // this phone's id, from IndexedDB (set in init below)
   let original = null; // the saved record when editing
+  let photo = null;
+  let preparingPhoto = false;
+  let photoSaved = false;
+  let photoOwnerId = null;
+  const photoInput = $('photo');
 
   // Today's date in the phone's own time zone (toISOString would give UTC, which is
   // yesterday in Honiara for 11 hours of every day).
@@ -80,9 +85,11 @@
     $('metrics-req').hidden = !rules.metricRequired.map(String).includes(typeId);
 
     const isStory = typeId === String(rules.storyTypeId);
-    $('consent').hidden = !isStory;
+    $('story-consent-req').hidden = !isStory;
+    document.querySelectorAll('[data-story-consent]').forEach((row) => { row.hidden = !isStory; });
     $('note-req').hidden = !isStory;
     if (isStory && $('consent-list').children.length === 0) addPerson();
+    updatePhoto();
   }
   $('entry_type_id').addEventListener('change', onTypeChange);
 
@@ -100,11 +107,16 @@
         <input class="form-field__input" id="consent_${n}_name" maxlength="120" autocomplete="off" aria-describedby="consent_${n}_name-error">
         <p class="form-field__error" id="consent_${n}_name-error" hidden></p>
       </div>
-      <div class="check">
+      <div class="check" data-story-consent>
         <input type="checkbox" id="consent_${n}_agreed" aria-describedby="consent_${n}_agreed-error">
         <label for="consent_${n}_agreed">They agreed to share their story on the SR&amp;C site</label>
       </div>
       <p class="form-field__error" id="consent_${n}_agreed-error" hidden></p>
+      <div class="check">
+        <input type="checkbox" id="consent_${n}_photo" aria-describedby="consent_${n}_photo-error">
+        <label for="consent_${n}_photo">They agreed to share this photo on the SR&amp;C site</label>
+      </div>
+      <p class="form-field__error" id="consent_${n}_photo-error" hidden></p>
       <div class="check">
         <input type="checkbox" id="consent_${n}_minor">
         <label for="consent_${n}_minor">This person is under 18</label>
@@ -120,12 +132,123 @@
     });
     li.querySelector('[data-remove]').addEventListener('click', () => {
       li.remove();
+      updatePhoto();
       $('consent-add').focus(); // keep keyboard focus somewhere sensible
     });
+    li.querySelector('[data-story-consent]').hidden = $('entry_type_id').value !== String(rules.storyTypeId);
     $('consent-list').appendChild(li);
     return li;
   }
-  $('consent-add').addEventListener('click', () => addPerson().querySelector('input').focus());
+  $('consent-add').addEventListener('click', () => {
+    addPerson().querySelector('input').focus();
+    updatePhoto();
+  });
+
+  function readConsents() {
+    return Array.from($('consent-list').children, (row, index) => {
+      const n = row.dataset.person;
+      const minor = $(`consent_${n}_minor`).checked;
+      return {
+        n: index + 1,
+        person_name: $(`consent_${n}_name`).value.trim(),
+        consented: $(`consent_${n}_agreed`).checked,
+        photo_consented: $(`consent_${n}_photo`).checked,
+        is_minor: minor,
+        guardian_name: minor ? $(`consent_${n}_guardian`).value.trim() : null,
+      };
+    });
+  }
+
+  function photoConsentReady(consents) {
+    const names = new Set(consents.map((person) => person.person_name.toLowerCase()));
+    return consents.length > 0 && consents.length <= 20 && names.size === consents.length &&
+      consents.every((person) => person.person_name && person.photo_consented &&
+        (!person.is_minor || person.guardian_name));
+  }
+
+  function updatePhoto() {
+    const allowed = hasPhotoAccess();
+    photoInput.disabled = !allowed || photoSaved || preparingPhoto || !photoConsentReady(readConsents());
+    $('photo-preview').hidden = !allowed || !photo;
+    $('photo-remove').hidden = !allowed || !photo;
+    if (allowed && photo) $('photo-preview').src = `data:image/jpeg;base64,${photo.data}`;
+    else $('photo-preview').removeAttribute('src');
+    let status = 'Ready to take or choose one photo.';
+    if (!allowed) status = 'Sign in while online to take or view draft photos on this device.';
+    else if (photoSaved) status = 'Photo sent with this entry.';
+    else if (preparingPhoto) status = 'Preparing photo…';
+    else if (photoInput.disabled) status = 'Record consent for everyone in the photo to enable capture.';
+    else if (photo) status = 'Photo ready to save with the entry.';
+    $('photo-status').textContent = status;
+  }
+
+  function hasPhotoAccess() {
+    return Boolean(photoOwnerId && window.srcaFieldQueue.getPhotoOwnerId() === photoOwnerId);
+  }
+
+  function checkPhotoAccess() {
+    if ((photo || photoSaved || preparingPhoto) && !hasPhotoAccess()) window.location.replace('/field');
+  }
+
+  window.addEventListener('focus', checkPhotoAccess);
+  window.addEventListener('pageshow', checkPhotoAccess);
+  document.addEventListener('visibilitychange', checkPhotoAccess);
+
+  // The canvas writes a fresh JPEG, leaving the source file and its location metadata
+  // off the queue. Limit the dimensions first, then lower JPEG quality and dimensions.
+  async function preparePhoto(file) {
+    const picture = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    try {
+      let scale = Math.min(1, 1280 / Math.max(picture.width, picture.height));
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        canvas.width = Math.max(1, Math.round(picture.width * scale));
+        canvas.height = Math.max(1, Math.round(picture.height * scale));
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.85, 0.65, 0.45]) {
+          const url = canvas.toDataURL('image/jpeg', quality);
+          const prefix = 'data:image/jpeg;base64,';
+          if (url.startsWith(prefix) && url.length - prefix.length <= 200000) {
+            return { type: 'image/jpeg', data: url.slice(prefix.length) };
+          }
+        }
+        scale *= 0.75;
+      }
+    } finally {
+      picture.close();
+    }
+    throw new Error('JPEG size limit');
+  }
+
+  $('consent').addEventListener('input', updatePhoto);
+  photoInput.addEventListener('change', async () => {
+    const file = photoInput.files[0];
+    photoInput.value = '';
+    if (!file || photoInput.disabled) return;
+    preparingPhoto = true;
+    $('submit').disabled = true;
+    clearError('photo');
+    updatePhoto();
+    try {
+      const prepared = await preparePhoto(file);
+      if (hasPhotoAccess() && photoConsentReady(readConsents())) photo = prepared;
+    } catch (err) {
+      showErrors({ photo: 'This photo could not be made into a JPEG of 150 KB or less. Choose another image.' });
+    } finally {
+      preparingPhoto = false;
+      $('submit').disabled = false;
+      updatePhoto();
+    }
+  });
+  $('photo-remove').addEventListener('click', () => {
+    photo = null;
+    clearError('photo');
+    updatePhoto();
+    (photoInput.disabled ? $('consent-add') : photoInput).focus();
+  });
 
   // ---------- Build the entry exactly as the server expects it ----------
   function buildEntry() {
@@ -136,22 +259,7 @@
       // Number('') is 0 and Number('12abc') is NaN; the check below reports NaN as an error.
       metrics.push({ metric_type_id: Number(input.closest('[data-metric]').dataset.metric), value: Number(raw), code: input.dataset.code });
     });
-    const consents = [];
-    if (!$('consent').hidden) {
-      // `n` is the row's POSITION (1, 2, 3), the same numbering the server uses in its
-      // error keys, so both sets of messages map back to rows the same way.
-      document.querySelectorAll('.consent-row').forEach((row, i) => {
-        const n = row.dataset.person;
-        const minor = $(`consent_${n}_minor`).checked;
-        consents.push({
-          n: i + 1,
-          person_name: $(`consent_${n}_name`).value.trim(),
-          consented: $(`consent_${n}_agreed`).checked,
-          is_minor: minor,
-          guardian_name: minor ? $(`consent_${n}_guardian`).value.trim() : null,
-        });
-      });
-    }
+    const isStory = $('entry_type_id').value === String(rules.storyTypeId);
     return {
       entry_id: entryId,
       device_id: deviceId,
@@ -163,7 +271,8 @@
       note: $('note').value.trim(),
       recorded_at: new Date().toISOString(),
       metrics,
-      consents,
+      consents: isStory || photo ? readConsents().map((person) => ({ ...person, consented: isStory && person.consented })) : [],
+      ...(photo && { photo }),
     };
   }
 
@@ -189,6 +298,9 @@
         if (!c.consented) errors[`consent_${c.n}_agreed`] = 'Confirm they agreed, or remove this person.';
         if (c.is_minor && !c.guardian_name) errors[`consent_${c.n}_guardian`] = 'A child needs the name of the parent or guardian who agreed.';
       });
+    }
+    if (entry.photo && !photoConsentReady(entry.consents)) {
+      errors.consents = 'Record consent for everyone in the photo, or remove the photo.';
     }
     return errors;
   }
@@ -250,6 +362,11 @@
   // ---------- Submit: save on the phone, then try to send ----------
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); // never a normal form POST
+    if (preparingPhoto || $('submit').disabled) return;
+    if ((photo || photoSaved) && !hasPhotoAccess()) {
+      setResult('error', 'Sign in to the account that owns this photo draft before saving.');
+      return;
+    }
     const entry = buildEntry();
     const errors = check(entry);
     if (Object.keys(errors).length) { showErrors(errors); return; }
@@ -297,17 +414,25 @@
   // ---------- Start: new entry, or load a saved one to edit ----------
   async function init() {
     await window.srcaFieldQueue.ready;
+    photoOwnerId = window.srcaFieldQueue.getPhotoOwnerId();
+    updatePhoto();
     deviceId = await window.srcaFieldQueue.getDeviceId();
     if (!editId) { findLocation(); return; }
 
     original = await window.srcaFieldQueue.getEntry(editId);
-    if (!original) {
+    const user = await window.srcaFieldQueue.getUser();
+    const needsLogin = await window.srcaFieldQueue.getMeta('needsLogin');
+    if (!original || (original.user_id && (!user || original.user_id !== user.user_id)) ||
+        ((original.payload.photo || original.photo_saved) && (!hasPhotoAccess() ||
+          original.user_id !== photoOwnerId || (navigator.onLine && needsLogin)))) {
       setResult('error', 'That entry is not on this phone. Starting a new entry instead.');
       entryId = crypto.randomUUID();
       findLocation();
       return;
     }
     const p = original.payload;
+    photo = p.photo || null;
+    photoSaved = original.photo_saved === true && !photo;
     $('form-title').textContent = 'Edit entry';
     document.title = 'Edit entry | SR&C';
     $('project_id').value = String(p.project_id);
@@ -323,11 +448,13 @@
       const n = row.dataset.person;
       $(`consent_${n}_name`).value = c.person_name;
       $(`consent_${n}_agreed`).checked = Boolean(c.consented);
+      $(`consent_${n}_photo`).checked = Boolean(c.photo_consented);
       $(`consent_${n}_minor`).checked = Boolean(c.is_minor);
       $(`consent_${n}_guardian-row`).hidden = !c.is_minor;
       if (c.is_minor) $(`consent_${n}_guardian`).value = c.guardian_name || '';
     });
     if (String(p.entry_type_id) === String(rules.storyTypeId) && !$('consent-list').children.length) addPerson();
+    updatePhoto();
     // Keep the location recorded with the entry (the visit happened there); "Try GPS
     // again" replaces it if needed.
     position = { latitude: p.latitude, longitude: p.longitude, accuracy: null };

@@ -20,7 +20,9 @@
     <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
   <% } %>
 
-  <% if (noDb) { %>
+  <% if (currentUser.isTest) { %>
+    <div class="notice" role="status"><p>Sign in with a staff account to see consent records.</p></div>
+  <% } else if (noDb) { %>
     <div class="notice" role="status"><p class="notice__title">No data yet</p><p><%= dbDown %></p></div>
   <% } else { %>
     <p class="inquiries__count" data-metric="consent-rows"><%= consents.length %> consent <%= consents.length === 1 ? 'record' : 'records' %>, <%= active %> active. <span data-metric="public-photos"><%= publicPhotoCount %></span> <%= publicPhotoCount === 1 ? 'photo meets' : 'photos meet' %> the public rules (approved entry, uploaded, consent, none withdrawn).</p>

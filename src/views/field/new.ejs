@@ -80,13 +80,23 @@
         <p class="form-field__error" id="metrics-error" hidden></p>
       </fieldset>
 
-      <%# Consent: shown only for a story. One row per person; the script adds rows. %>
-      <fieldset class="form-group" id="consent" hidden aria-describedby="consents-error">
-        <legend class="form-field__label">People in the story <span class="req">required</span></legend>
-        <p class="form-group__hint">Add everyone named or shown. Ask each person (or a child's parent or guardian) before you send.</p>
+      <fieldset class="form-group" id="consent" aria-describedby="consents-error">
+        <legend class="form-field__label">Consent <span class="req" id="story-consent-req" hidden>required for a story</span></legend>
+        <p class="form-group__hint">Add everyone in the photo or story. For a child, record the parent or guardian who agreed.</p>
         <ol class="consent-list" id="consent-list"></ol>
         <button class="btn btn--secondary" type="button" id="consent-add">Add a person</button>
         <p class="form-field__error" id="consents-error" hidden></p>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend class="form-field__label">Field photo</legend>
+        <label class="form-field__label" for="photo">Take or choose one photo</label>
+        <input class="form-field__input field-photo__input" type="file" id="photo" accept="image/*"
+               capture="environment" disabled aria-describedby="photo-status photo-error">
+        <p class="form-group__hint" id="photo-status" role="status">Record photo consent above to enable capture.</p>
+        <img class="field-photo__preview" id="photo-preview" alt="Selected field photo" hidden>
+        <button class="btn btn--text" type="button" id="photo-remove" hidden>Remove photo</button>
+        <p class="form-field__error" id="photo-error" hidden></p>
       </fieldset>
 
       <div class="form-field">
