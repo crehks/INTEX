@@ -12,7 +12,7 @@
     "budget": "node scripts/field-budget.js"
   },
   "engines": {
-    "node": "22.x"
+    "node": ">=22"
   },
   "dependencies": {
     "compression": "^1.8.2",

@@ -76,6 +76,9 @@ GRANT INSERT ON consent TO srca_web;
 GRANT INSERT ON crm_account, inquiry, inquiry_focus_area, inquiry_support_type TO srca_web;
 -- Q11, Q16: append-only audit trail. INSERT only: no SELECT, UPDATE or DELETE.
 GRANT INSERT ON audit_log TO srca_web;
+-- Review page label "edited after earlier review" (app-review-prior.sql): read only which
+-- entry was approved/returned and when. NOT detail, actor or ip_hash. [extra, not from class: column-level GRANT]
+GRANT SELECT (entity_table, entity_id, action, occurred_at) ON audit_log TO srca_web;
 
 -- Identity sequences for the tables the app inserts into with a generated id.
 -- (field_entry ids are client-generated UUIDs, so it needs no sequence.)
