@@ -1,0 +1,18 @@
+<%#
+  One published update. The body is plain text shown with the escaping tag, so anything that
+  looks like web code (a script tag, an image tag) prints as typed and never runs. Paragraph
+  breaks (a blank line) become separate paragraphs; single line breaks are kept by CSS
+  (white-space: pre-line). No HTML is ever built from the text, so no sanitizer is needed.
+%>
+<%
+  const date = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'long', year: 'numeric' });
+  const paragraphs = item.body.replace(/\r\n/g, '\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+%>
+<article class="wrap page update">
+  <p class="page__back"><a href="/updates">&larr; All updates</a></p>
+  <p class="updates__meta"><%= typeWords[item.content_type] || 'Update' %> &middot; <time datetime="<%= new Date(item.published_at).toISOString() %>"><%= date(item.published_at) %></time></p>
+  <h1><%= item.title %></h1>
+  <div class="prose">
+    <% paragraphs.forEach((p) => { %><p><%= p %></p><% }) %>
+  </div>
+</article>

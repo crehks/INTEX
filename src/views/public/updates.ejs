@@ -1,0 +1,27 @@
+<%#
+  Public list of published updates (stories, pages, business profiles). The list comes from
+  app-public-content, which already hides drafts, archived versions and stories without
+  valid consent. Titles are printed with the escaping tag, never as HTML.
+%>
+<%
+  const date = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'long', year: 'numeric' });
+%>
+<div class="wrap page">
+  <h1>Updates</h1>
+  <p class="page__intro">News, stories and profiles from SR&amp;C. Stories appear only with the agreement of the people in them.</p>
+  <% if (typeof dbDown !== 'undefined' && dbDown) { %>
+    <div class="notice" role="status"><p class="notice__title">Updates are not available right now</p><p>Please try again in a few minutes.</p></div>
+  <% } else if (items.length === 0) { %>
+    <div class="notice" role="note"><p class="notice__title">Nothing published yet</p><p>New stories and updates will appear here. In the meantime, see the <a href="/">home page</a>.</p></div>
+  <% } else { %>
+    <ul class="updates">
+      <% items.forEach((i) => { %>
+        <li class="updates__item">
+          <p class="updates__meta"><%= typeWords[i.content_type] || 'Update' %> &middot; <time datetime="<%= new Date(i.published_at).toISOString() %>"><%= date(i.published_at) %></time></p>
+          <h2 class="updates__title"><a href="/updates/<%= i.slug %>"><%= i.title %></a></h2>
+          <p class="updates__excerpt"><%= i.body.length > 180 ? i.body.slice(0, 180).trim() + '...' : i.body %></p>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</div>
