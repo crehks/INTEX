@@ -160,6 +160,14 @@ router.post('/admin/logout', (req, res, next) => {
 // pages exist.
 router.use('/admin', requireLogin);
 
+// Staff pages hold donors' and partners' personal details. Tell browsers and proxies not
+// to keep them, so the Back button on a shared computer cannot reopen a page after sign-out.
+// A route that sets its own Cache-Control (review queue, CSV export) simply overrides this.
+router.use('/admin', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
 // Sidebar counts (design notes: the number of waiting items beside each tool's name).
 // Read on every staff page so the numbers are never stale; both are small queries.
 // A failure only hides the counts, it never blocks the page.
