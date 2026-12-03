@@ -1,8 +1,6 @@
-// Public site routes. Home is one long scroll (design overhaul 2026-12-01); Get involved
-// and Contact are real pages; the inquiry form saves to the Lite CRM. Other pages from
-// the brief (About, Our work, Businesses, Accountability, Impact map, Privacy) render a
-// titled "Coming soon" page so a typed URL still works; Home covers About, Our work and
-// Accountability as sections.
+// Public site routes. Home carries the work story; About and Get involved are distinct
+// pages, and Contact stays grouped with Get involved. The inquiry form saves to the Lite
+// CRM. Accountability is a section of About, with the old URL kept as a redirect.
 const crypto = require('crypto');
 const express = require('express');
 const queries = require('../db');
@@ -13,9 +11,8 @@ const { readInquiry, ORG_REQUIRED, GIVING_TYPES, UNIVERSITY_TYPES } = require('.
 const content = require('../content');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
 
-// The contact page with no database: named contacts and dropdowns come from it, so the
-// page shows the office details and a note in place of the form (503: try again later).
-const EMPTY_LOOKUPS = { types: [], countries: [], areas: [], supports: [], ranges: [], contacts: [] };
+// The inquiry form's dropdowns depend on the database; office contact details do not.
+const EMPTY_LOOKUPS = { types: [], countries: [], areas: [], supports: [], ranges: [] };
 
 const router = express.Router();
 
@@ -33,6 +30,7 @@ router.get('/', async (req, res) => {
   let areaRows = [];
   let programRows = [];
   let resultsError = false;
+  let areasError = false;
 
   try {
     [results, areaRows, programRows] = await Promise.all([
@@ -50,30 +48,40 @@ router.get('/', async (req, res) => {
     // with an honest "unavailable" note and log the cause for staff.
     console.error('[home] could not load results:', err.message);
     resultsError = true;
+    areasError = true;
     results = [];
   }
+
+  // Keep all three client-confirmed focus areas visible when the database is down,
+  // incomplete, or using a slug that has not been matched to the approved page copy.
+  // Static names, descriptions and photos remain usable; database programs and
+  // headline figures are layered in only when their rows are available.
+  const databaseAreasBySlug = new Map(areaRows.map((area) => [area.slug, area]));
+  areaRows = Object.entries(content.focusAreas).map(([slug, area]) => ({
+    slug,
+    name: area.name,
+    summary: area.blurb,
+    ...(databaseAreasBySlug.get(slug) || {}),
+    slug,
+  }));
 
   // One focus area = database row (name, summary, programs) + client copy and photos
   // (src/content.js) + its own headline figures picked out of Q1 by label.
   const focusAreas = areaRows.map((a) => {
     const extra = content.focusAreas[a.slug] || { body: [], figures: [], photos: [] };
-    const groupPhotos = content.photoGroups.filter((g) => g.target === a.slug).flatMap((g) => [g.cover, ...g.more]);
-    const gallery = [...new Set([...extra.photos, ...groupPhotos])].filter((p) => !extra.beforeAfter || (p !== extra.beforeAfter.before && p !== extra.beforeAfter.after));
+    const gallery = [...new Set(extra.photos || [])].filter((p) => !extra.beforeAfter || (p !== extra.beforeAfter.before && p !== extra.beforeAfter.after));
     const figures = (extra.figures || []).map((label) => results.find((r) => r.label === label)).filter(Boolean);
     return {
       ...a,
       ...extra,
       blurb: extra.blurb || a.summary,
-      cover: extra.photos[0],
+      cover: extra.cover || extra.photos[0],
       programs: programRows.filter((p) => p.focus_area_id === a.focus_area_id),
       figures,
       figure: figures[0],
       gallery,
     };
   }).filter((a) => a.cover);
-
-  // "See the work" groups say how many photos of their own kind they lead to.
-  const photoGroups = content.photoGroups.map((g) => ({ ...g, count: g.more.length + 1 }));
 
   // One page-level "as of" date: the newest date behind any figure shown. ISO
   // 'YYYY-MM-DD' strings sort correctly as plain text.
@@ -83,8 +91,8 @@ router.get('/', async (req, res) => {
     title: null, // Home uses the site name alone as its <title>
     results,
     resultsError,
+    areasError,
     focusAreas,
-    photoGroups,
     photos: content.photos,
     paths: content.paths,
     asOf: formatDate(newestIso),
@@ -92,36 +100,43 @@ router.get('/', async (req, res) => {
   });
 });
 
-// Get involved: the three paths (donors, universities, businesses), each ending at the
-// inquiry form with the type already chosen, plus the university project board.
-router.get('/get-involved', (req, res) => {
-  res.render('public/get-involved', {
-    title: 'Get involved',
-    paths: content.paths,
-    projectBoard: content.projectBoard,
-    photos: content.photos,
-  });
+// About: history, values, partners and accountability live together as the brief specifies.
+router.get('/about', (req, res) => {
+  res.render('public/about', { title: 'About SR&C', photos: content.photos, workSnapshots: content.organization.workSnapshots, communityPhoto: content.photos.communityBeach });
 });
 
-// ---------- Contact: named contacts + the inquiry form ----------
+// Preserve old links to the accountability section while grouping it under About.
+router.get('/accountability', (req, res) => res.redirect(301, '/about#accountability'));
+
+// Get involved: the three paths, inquiry form and office contacts are grouped so
+// visitors have one clear destination for taking the next step.
+router.get('/get-involved', async (req, res, next) => {
+  try {
+    const lookups = await loadInquiryLookups();
+    const chosen = lookups.types.find((t) => t.code === req.query.type);
+    return res.render('public/get-involved', getInvolvedView(lookups, {
+      values: { inquiry_type_id: chosen ? chosen.inquiry_type_id : '', source_page: sourcePath(req), country_code: '' },
+    }));
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    return res.render('public/get-involved', getInvolvedView(EMPTY_LOOKUPS, {
+      dbDown: DB_DOWN_MESSAGE,
+      values: { source_page: '/get-involved', country_code: '' },
+    }));
+  }
+});
+
+// ---------- Contact section and inquiry form ----------
 
 async function loadInquiryLookups() {
-  const [types, countries, areas, supports, ranges, people] = await Promise.all([
+  const [types, countries, areas, supports, ranges] = await Promise.all([
     queries.run('app-inquiry-types'),
     queries.run('app-countries'),
     queries.run('app-focus-areas'),
     queries.run('app-support-types'),
     queries.run('app-giving-ranges'),
-    queries.run('app-contact-people'),
   ]);
-  // One card per person, listing every inquiry type they answer.
-  const contacts = [];
-  for (const row of people) {
-    let person = contacts.find((c) => c.user_id === row.user_id);
-    if (!person) { person = { user_id: row.user_id, name: row.display_name, title: row.public_title, answers: [] }; contacts.push(person); }
-    person.answers.push(row.answers);
-  }
-  return { types, countries, areas, supports, ranges, contacts };
+  return { types, countries, areas, supports, ranges };
 }
 
 // Where the visitor came from, kept with the inquiry (brief: "Source page, captured
@@ -144,18 +159,14 @@ const contactView = (lookups, overrides) => ({
   ...overrides,
 });
 
-router.get('/contact', async (req, res, next) => {
-  try {
-    const lookups = await loadInquiryLookups();
-    // ?type=donor (from a Get involved path) pre-fills the inquiry type (brief).
-    const chosen = lookups.types.find((t) => t.code === req.query.type);
-    res.render('public/contact', contactView(lookups, {
-      values: { inquiry_type_id: chosen ? chosen.inquiry_type_id : '', source_page: sourcePath(req), country_code: '' },
-    }));
-  } catch (err) {
-    if (!isDbDown(err)) return next(err);
-    res.status(503).render('public/contact', contactView(EMPTY_LOOKUPS, { dbDown: DB_DOWN_MESSAGE }));
-  }
+const getInvolvedView = (lookups, overrides = {}) => ({
+  ...contactView(lookups, { title: 'Get involved', embedContact: true, ...overrides }),
+  paths: content.paths,
+});
+
+router.get('/contact', (req, res) => {
+  const type = typeof req.query.type === 'string' ? `?type=${encodeURIComponent(req.query.type)}` : '';
+  return res.redirect(301, `/get-involved${type}#inquiry`);
 });
 
 // Inquiry form submission. Order matters: the rate limit runs first (cheapest refusal),
@@ -167,12 +178,12 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
     lookups = await loadInquiryLookups();
   } catch (err) {
     if (!isDbDown(err)) return next(err);
-    return res.status(503).render('public/contact', contactView(EMPTY_LOOKUPS, { dbDown: DB_DOWN_MESSAGE }));
+    return res.status(503).render('public/get-involved', getInvolvedView(EMPTY_LOOKUPS, { dbDown: DB_DOWN_MESSAGE }));
   }
 
   const { values, errors } = readInquiry(req.body, lookups);
   if (Object.keys(errors).length) {
-    return res.status(400).render('public/contact', contactView(lookups, { values, errors }));
+    return res.status(400).render('public/get-involved', getInvolvedView(lookups, { values, errors }));
   }
 
   // The sender's IP is stored only as a keyed hash (inquiry.ip_hash), enough to spot
@@ -209,7 +220,7 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
     });
   } catch (err) {
     if (!isDbDown(err)) return next(err);
-    return res.status(503).render('public/contact', contactView(EMPTY_LOOKUPS, { dbDown: 'The database is not connected, so your message was not saved. Please try again later.' }));
+    return res.status(503).render('public/get-involved', getInvolvedView(EMPTY_LOOKUPS, { dbDown: 'The database is not connected, so your message was not saved. Please try again later.' }));
   }
 
   // Who answers this kind of inquiry (inquiry_type.default_owner_user_id).
@@ -242,7 +253,7 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
 
 router.get('/contact/thanks', (req, res) => {
   const thanks = req.session.inquiryThanks;
-  if (!thanks) return res.redirect('/contact');
+  if (!thanks) return res.redirect('/get-involved#contact');
   delete req.session.inquiryThanks;
   return res.render('public/thanks', { title: 'Message sent', thanks, paths: content.paths });
 });
@@ -250,13 +261,11 @@ router.get('/contact/thanks', (req, res) => {
 // Placeholder pages. Each comment names the build step that owns the real page
 // (see PROTOTYPE_HANDOFF.md section 7a and the Trello board).
 const placeholders = [
-  { path: '/about', title: 'About SR&C', intro: 'Who we are, our leadership, legal status and partners. For now, see the About section on the home page.' },
   { path: '/our-work', title: 'Our work', intro: 'Education, clean water and shelter, and job creation. For now, see Our work on the home page.' },
-  { path: '/businesses', title: 'SR&C businesses', intro: 'The businesses SR&C runs to create local jobs: a cafe and shave-ice shop, and farming and gardens.' },
-  { path: '/accountability', title: 'Where the money goes', intro: 'How funds are allocated, with published reports. For now, see Where the money goes on the home page.' },
+  { path: '/businesses', title: 'SR&C businesses', intro: 'SR&C is exploring future business pilots to create local jobs, including a cafe and shave-ice shop, farming and gardens. These initiatives are planned; this page will be updated as details are confirmed.' },
   { path: '/privacy', title: 'Privacy', intro: 'What information SR&C collects, why, and how to withdraw consent.' },
   // After the Musts are stable: Leaflet + OpenStreetMap from Q3, village-level points only. Should.
-  { path: '/impact-map', title: 'Impact map', intro: 'Where SR&C works, shown at village level.' },
+  { path: '/impact-map', title: 'Impact map', intro: 'A village-level impact map is planned and will use approved location data. For now, visit Our Work to learn about SR&C’s programs.' },
 ];
 
 for (const page of placeholders) {

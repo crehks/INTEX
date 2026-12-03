@@ -1,0 +1,107 @@
+<%# A clear split hero keeps the team photo intact and gives the vision room. %>
+<section class="about-hero" aria-labelledby="about-title">
+  <div class="wrap about-hero__inner">
+    <div class="about-intro__copy">
+      <p class="eyebrow">Who we are</p>
+      <h1 id="about-title">About SR&amp;C</h1>
+      <p class="about__vision"><%= org.vision %></p>
+    </div>
+    <figure class="about-hero__visual">
+      <%- include('../partials/photo', { p: photos.officeTeam, sizes: '(min-width: 64rem) 48vw, 100vw', cls: 'about-hero__photo', pictureCls: 'about-hero__picture', eager: true }) %>
+    </figure>
+  </div>
+  <svg class="about-hero__wave" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 52 C190 92 350 112 540 98 C785 80 925 19 1110 26 C1245 31 1350 54 1440 66 L1440 140 L0 140Z" fill="#f1f6f5"/>
+  </svg>
+</section>
+
+<section class="about-intro" aria-label="Our community and founders">
+  <div class="wrap about__story-grid">
+    <div class="about__community-story">
+      <figure class="about__community-photo">
+        <%- include('../partials/photo', { p: communityPhoto, sizes: '(min-width: 48rem) 40vw, 100vw', cls: 'about__community-image' }) %>
+      </figure>
+      <div class="about__community">
+        <p class="eyebrow">Locally guided support</p>
+        <p>Local Church leaders, Relief Society sisters and ministering visits identify families who need support. SR&amp;C serves members of The Church of Jesus Christ of Latter-day Saints and others in the wider community when Church leaders direct.</p>
+      </div>
+    </div>
+    <div class="about__founders">
+      <h2 class="about__sub">Our founders</h2>
+      <% org.founders.text.forEach((para) => { %><p><%= para %></p><% }) %>
+      <p class="about__legal"><%= org.legal %></p>
+    </div>
+  </div>
+</section>
+
+<section class="about-values brand-watermark" aria-labelledby="values-title">
+  <div class="wrap">
+    <div class="about-section-heading about-section-heading--inverse">
+      <p class="eyebrow">Principles in practice</p>
+      <h2 id="values-title">What guides us</h2>
+    </div>
+    <ul class="values">
+      <% org.values.forEach((v) => { %>
+        <li class="values__item"><strong><%= v.name %></strong><span><%= v.text %></span></li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+
+<section class="about-snapshots" aria-labelledby="snapshots-title">
+  <div class="wrap">
+    <div class="about-snapshots__heading">
+      <p class="eyebrow">Program overview</p>
+      <h2 id="snapshots-title">What support can include</h2>
+      <p>See how support helps children stay in school, improves access to clean water, makes homes safer and creates paid work for local crews.</p>
+    </div>
+    <ol class="about__snapshots-list">
+      <% workSnapshots.forEach((item) => { %>
+        <li class="about__snapshot">
+          <%- include('../partials/photo', { p: item.photo, sizes: '(min-width: 64rem) 30vw, (min-width: 48rem) 33vw, 100vw', cls: 'about__snapshot-photo' }) %>
+          <p class="about__snapshot-area"><%= item.label %></p>
+          <h3><%= item.title %></h3>
+          <p><%= item.text %></p>
+        </li>
+      <% }) %>
+    </ol>
+  </div>
+</section>
+
+<section class="about-partners" aria-labelledby="partners-title">
+  <div class="wrap about-partners__grid">
+    <div class="about-partners__intro">
+      <p class="eyebrow">Working together</p>
+      <h2 id="partners-title">Partners</h2>
+      <p>Support and guidance come from a small group of funders and partners, each contributing in a different way.</p>
+      <div class="about-partners__actions">
+        <a class="button" href="/#our-work">Explore our work</a>
+        <a class="text-link" href="/#results-title">See headline results</a>
+      </div>
+    </div>
+    <ul class="partners">
+      <% org.partners.forEach((p) => { %>
+        <li><strong><%= p.name %></strong><span><%= p.role %></span></li>
+      <% }) %>
+    </ul>
+  </div>
+</section>
+
+<section class="about-accountability" id="accountability" aria-labelledby="accountability-title" tabindex="-1">
+  <div class="wrap">
+    <div class="about-accountability__heading">
+      <p class="eyebrow">Open and responsible</p>
+      <h2 id="accountability-title">Accountability</h2>
+      <p>SR&amp;C has received support from the Lindley family and Orchard Charities. As a registered charitable trust, it directs resources to humanitarian and educational work.</p>
+    </div>
+    <ul class="pillars-3 pillars-3--inverse">
+      <% org.oversight.forEach((o) => { %>
+        <li class="pillars-3__item"><h3><%= o.title %></h3><p><%= o.text %></p></li>
+      <% }) %>
+    </ul>
+    <div class="money__docs">
+      <p>SR&amp;C sends monthly reports to donors and Solomon Islands authorities. Contact SR&amp;C to ask about the latest available report.</p>
+      <a class="button button--inverse" href="/get-involved?type=funder#inquiry">Ask for a report</a>
+    </div>
+  </div>
+</section>

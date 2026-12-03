@@ -1,6 +1,6 @@
 <%#
-  Contact (brief): named contact person(s) and the inquiry form. Fields follow the
-  brief's "Draft database fields: Inquiry form" table. Plain form POST with the CSRF
+  Shared contact/inquiry section for Get involved. Fields follow the brief's
+  "Draft database fields: Inquiry form" table. Plain form POST with the CSRF
   token, honeypot and rate limit (routes/public.js); errors come back next to each field
   plus a summary at the top. /js/inquiry.js only hides fields that do not apply to the
   chosen inquiry type; without it every field shows, labelled with who it is for.
@@ -12,14 +12,16 @@
   const errorCount = Object.keys(errors).length;
   const office = org.office;
 %>
-<section class="page-hero band band--foam" aria-labelledby="contact-title">
-  <div class="wrap">
-    <h1 id="contact-title">Contact us</h1>
-    <p class="page-hero__lead">Tell us how you would like to help. A named member of the SR&amp;C team replies within five business days.</p>
-  </div>
-</section>
+<% if (!embedContact) { %>
+  <section class="page-hero band band--foam" aria-labelledby="contact-title">
+    <div class="wrap">
+      <h1 id="contact-title">Contact us</h1>
+      <p class="page-hero__lead">Tell us how you would like to help, and the SR&amp;C team will be in touch.</p>
+    </div>
+  </section>
+<% } %>
 
-<div class="band band--mist">
+<div class="contact-band">
   <div class="wrap contact">
     <section class="contact__form" id="inquiry" aria-labelledby="form-title" tabindex="-1">
       <h2 id="form-title" class="section-title section-title--sm">Send an inquiry</h2>
@@ -27,8 +29,9 @@
       <% if (typeof dbDown !== 'undefined' && dbDown) { %>
         <%# No database: the form's dropdowns come from it, so it is not shown; the office details on the right still work. %>
         <div class="notice" role="status">
-          <p class="notice__title">The form is not available right now</p>
-          <p><%= dbDown %> Until then, email or call the SR&amp;C office.</p>
+          <p class="notice__title">Online inquiries are unavailable right now</p>
+          <p>Please email the SR&amp;C office directly. You can also call either number listed beside this message.</p>
+          <a class="button" href="mailto:<%= office.email %>">Email the SR&amp;C office</a>
         </div>
       <% } else { %>
       <% if (errorCount) { %>
@@ -43,7 +46,7 @@
       <form class="form" method="post" action="/contact" novalidate data-inquiry-form
             data-org="<%= rules.org.join(' ') %>" data-giving="<%= rules.giving.join(' ') %>" data-university="<%= rules.university.join(' ') %>">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <input type="hidden" name="source_page" value="<%= values.source_page || '/contact' %>">
+        <input type="hidden" name="source_page" value="<%= values.source_page || '/get-involved' %>">
         <%- include('../partials/honeypot') %>
 
         <div class="field">
@@ -156,26 +159,8 @@
       <% } %>
     </section>
 
-    <aside class="contact__aside" aria-labelledby="people-title">
-      <h2 id="people-title" class="section-title section-title--sm">Who will reply</h2>
-      <% if (contacts.length) { %>
-        <ul class="people">
-          <% contacts.forEach((p) => { %>
-            <li class="person">
-              <span class="person__initials" aria-hidden="true"><%= p.name.split(' ').map((w) => w[0]).join('').slice(0, 2) %></span>
-              <span>
-                <strong class="person__name"><%= p.name %></strong>
-                <% if (p.title) { %><span class="person__title"><%= p.title %></span><% } %>
-                <span class="person__answers">Answers: <%= p.answers.join(', ').toLowerCase() %></span>
-              </span>
-            </li>
-          <% }) %>
-        </ul>
-      <% } %>
-      <figure class="contact__photo">
-        <%- include('../partials/photo', { p: photos.officeTeam, sizes: '(min-width: 64rem) 30vw, 100vw' }) %>
-        <figcaption>The SR&amp;C office team in Honiara</figcaption>
-      </figure>
+    <aside class="contact__aside" aria-labelledby="office-contact-title">
+      <h2 id="office-contact-title" class="section-title section-title--sm">Contact SR&amp;C directly</h2>
       <div class="office">
         <h3>SR&amp;C office</h3>
         <address><% office.address.forEach((line) => { %><%= line %><br><% }) %></address>

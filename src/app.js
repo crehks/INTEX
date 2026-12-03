@@ -132,9 +132,8 @@ app.use((req, res) => {
   });
 });
 
-// Last-resort error handler. The full error goes to the server log; the browser
-// gets a plain message. Stack traces are shown only in development, never in
-// production, because they reveal file paths and code to anyone.
+// Last-resort error handler. Keep implementation details in the server log, never
+// in the browser; local preview links are often shared beyond the developer's machine.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   // The field sync API always answers in JSON, including for a body that is not valid
@@ -153,7 +152,6 @@ app.use((err, req, res, next) => {
   return res.status(err.status || 500).render('error', {
     title: 'Something went wrong',
     message: 'The page could not load. Try again in a minute. If it keeps happening, contact SR&C staff.',
-    detail: config.isProduction ? null : err.stack,
   });
 });
 

@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (toggle && nav) {
     var setOpen = function (open) {
       toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
       nav.setAttribute('data-collapsed', String(!open));
     };
     setOpen(false);

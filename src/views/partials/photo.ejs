@@ -1,10 +1,13 @@
 <%#
   One responsive client photo. Use: include('../partials/photo', { p, sizes, cls, eager })
-  srcset lets the browser pick the 800 or 1600 px file; width/height reserve the space so
-  nothing jumps while it loads; photos below the first screen load lazily.
+  srcset lets the browser choose a small 480 px mobile image or a larger source when
+  needed; width/height reserve space and below-the-fold photos load lazily.
 %>
-<img class="<%= typeof cls !== 'undefined' ? cls : '' %>"
-     src="<%= p.src %>" srcset="<%= p.srcset %>"
-     sizes="<%= typeof sizes !== 'undefined' ? sizes : '(min-width: 64rem) 40vw, 100vw' %>"
-     alt="<%= p.alt %>" width="<%= p.w %>" height="<%= p.h %>"
-     <%- typeof eager !== 'undefined' && eager ? 'fetchpriority="high"' : 'loading="lazy"' %> decoding="async">
+<picture class="<%= typeof pictureCls !== 'undefined' ? pictureCls : '' %>">
+  <source media="(max-width: 40rem)" srcset="<%= p.mobileSrc %>">
+  <img class="<%= typeof cls !== 'undefined' ? cls : '' %>"
+       src="<%= p.src %>" srcset="<%= p.srcset %>"
+       sizes="<%= typeof sizes !== 'undefined' ? sizes : '(min-width: 64rem) 40vw, 100vw' %>"
+       alt="<%= p.alt %>" width="<%= p.w %>" height="<%= p.h %>"
+       <%- typeof eager !== 'undefined' && eager ? 'fetchpriority="high"' : 'loading="lazy"' %> decoding="async">
+</picture>
