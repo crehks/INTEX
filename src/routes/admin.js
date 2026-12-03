@@ -598,6 +598,42 @@ router.post('/admin/inquiries/:id/close', requireRole(ACCESS.inquiries), refuseT
   }
 });
 
+// Delete an inquiry (admin only). Two steps: a confirm page, then a CSRF POST. Its logged replies and drafts are deleted with it
+// (they hold the sender's details); the account's notes stay, they just stop pointing at the inquiry. The audit row keeps no personal details.
+router.get('/admin/inquiries/:id/delete', requireRole(ACCESS.inquiryDelete), loadInquiry, async (req, res, next) => {
+  try {
+    const [counts] = await queries.run('app-inquiry-delete-counts', [req.inquiry.inquiry_id]);
+    res.render('admin/inquiry-delete', { layout: 'layouts/admin', title: `Delete inquiry from ${req.inquiry.full_name}`, inquiry: req.inquiry, counts, flash: takeFlash(req) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/inquiries/:id/delete', requireRole(ACCESS.inquiryDelete), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
+  try {
+    const { inquiry } = req;
+    if (req.body.confirm !== 'yes') {
+      setFlash(req, 'error', 'Confirm the delete on the confirmation page. Nothing was deleted.');
+      return res.redirect(`${inquiryPath(inquiry)}/delete`);
+    }
+    const id = inquiry.inquiry_id;
+    const deleted = await queries.withTransaction(async (client) => {
+      const { rows: [counts] } = await queries.runOn(client, 'app-inquiry-delete-counts', [id]);
+      await queries.runOn(client, 'app-inquiry-notes-detach', [id]);
+      await queries.runOn(client, 'app-inquiry-emails-delete', [id]);
+      const { rows } = await queries.runOn(client, 'app-inquiry-delete', [id]);
+      if (!rows.length) return false;
+      await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'inquiry_delete', 'inquiry', String(id),
+        `Deleted inquiry ${id} (${counts.replies} replies, ${counts.drafts} drafts; ${counts.notes} notes kept on the account)`]);
+      return true;
+    });
+    setFlash(req, deleted ? 'ok' : 'error', deleted ? 'Inquiry deleted.' : 'That inquiry was already deleted. Nothing was changed.');
+    return res.redirect('/admin/inquiries');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // CRM export (admin only)
 // The download is a POST so a link or image on another site can't trigger it.
 router.get('/admin/export', requireRole(ACCESS.crmExport), (req, res) => {
@@ -844,10 +880,13 @@ function readVersionFields(body) {
 router.get('/admin/updates', requireRole(ACCESS.content), async (req, res, next) => {
   const view = { layout: 'layouts/admin', title: 'Updates and results', flash: takeFlash(req) };
   try {
-    res.render('admin/updates', { ...view, items: await queries.run('app-content-list'), types: CONTENT_TYPES });
+    const showArchived = req.query.view === 'archived';
+    const all = await queries.run('app-content-list');
+    const archivedCount = all.filter((i) => i.archived_at).length;
+    res.render('admin/updates', { ...view, items: all.filter((i) => Boolean(i.archived_at) === showArchived), types: CONTENT_TYPES, showArchived, archivedCount });
   } catch (err) {
     if (!isDbDown(err)) return next(err);
-    res.render('admin/updates', { ...view, items: [], types: CONTENT_TYPES, dbDown: DB_DOWN_MESSAGE });
+    res.render('admin/updates', { ...view, items: [], types: CONTENT_TYPES, showArchived: false, archivedCount: 0, dbDown: DB_DOWN_MESSAGE });
   }
 });
 
@@ -941,6 +980,10 @@ router.get('/admin/updates/:id', requireRole(ACCESS.content), loadItem, async (r
 router.post('/admin/updates/:id', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'save changes'), loadItem, async (req, res, next) => {
   try {
     const { item } = req;
+    if (item.archived_at) {
+      setFlash(req, 'error', 'This item is archived. Restore it before editing.');
+      return res.redirect(itemPath(item));
+    }
     const { title, text, errors } = readVersionFields(req.body);
     if (Object.keys(errors).length) {
       const versions = await queries.run('app-content-versions', [item.content_id]);
@@ -971,6 +1014,10 @@ router.post('/admin/updates/:id', requireRole(ACCESS.content), refuseTestTo((req
 router.post('/admin/updates/:id/publish', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'publish'), loadItem, async (req, res, next) => {
   try {
     const { item } = req;
+    if (item.archived_at) {
+      setFlash(req, 'error', 'This item is archived. Restore it before publishing.');
+      return res.redirect(itemPath(item));
+    }
     const versionId = typeof req.body.version_id === 'string' && /^[1-9]\d{0,17}$/.test(req.body.version_id) ? req.body.version_id : null;
     if (!versionId) {
       setFlash(req, 'error', 'Choose a draft to publish.');
@@ -1000,6 +1047,70 @@ router.post('/admin/updates/:id/unpublish', requireRole(ACCESS.content), refuseT
     const rows = await queries.run('app-content-unpublish', [item.content_id]);
     setFlash(req, rows.length ? 'ok' : 'error', rows.length ? 'Taken off the public site. The text is kept in the history.' : 'Nothing was live, so nothing changed.');
     return res.redirect(itemPath(item));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Archive: take the item off the public site and move it out of the main list. Nothing is lost; Restore brings it back.
+const backToItem = (req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates');
+router.post('/admin/updates/:id/archive', requireRole(ACCESS.content), refuseTestTo(backToItem, 'archive'), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    const moved = await queries.withTransaction(async (client) => {
+      await queries.runOn(client, 'app-content-unpublish', [item.content_id]);
+      const { rows } = await queries.runOn(client, 'app-content-archive', [item.content_id]);
+      if (rows.length) await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'content_archive', 'content_item', String(item.content_id), `Archived ${item.slug}`]);
+      return rows.length > 0;
+    });
+    setFlash(req, moved ? 'ok' : 'error', moved ? 'Archived. It is off the public site and in the Archive list; restore it or delete it from there.' : 'This item was already archived. Nothing was changed.');
+    return res.redirect(moved ? '/admin/updates' : itemPath(item));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/admin/updates/:id/restore', requireRole(ACCESS.content), refuseTestTo(backToItem, 'restore'), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    const rows = await queries.run('app-content-restore', [item.content_id]);
+    if (rows.length) await queries.run('app-audit-insert', [req.user.user_id, 'content_restore', 'content_item', String(item.content_id), `Restored ${item.slug}`]);
+    setFlash(req, rows.length ? 'ok' : 'error', rows.length ? 'Restored to the main list. It is still off the public site; publish a draft to make it live.' : 'This item is not archived. Nothing was changed.');
+    return res.redirect(itemPath(item));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Permanent delete (admin only), and only from the archive. Two steps: a confirm page, then a CSRF POST.
+router.get('/admin/updates/:id/delete', requireRole(ACCESS.contentDelete), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    if (!item.archived_at) {
+      setFlash(req, 'error', 'Only an archived item can be deleted. Archive it first.');
+      return res.redirect(itemPath(item));
+    }
+    const versions = await queries.run('app-content-versions', [item.content_id]);
+    res.render('admin/update-delete', { layout: 'layouts/admin', title: `Delete ${versions[0].title || item.slug}`, item, versions, flash: takeFlash(req) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/updates/:id/delete', requireRole(ACCESS.contentDelete), refuseTestTo(backToItem, 'delete'), loadItem, async (req, res, next) => {
+  try {
+    const { item } = req;
+    if (req.body.confirm !== 'yes') {
+      setFlash(req, 'error', 'Confirm the delete on the confirmation page. Nothing was deleted.');
+      return res.redirect(`${itemPath(item)}/delete`);
+    }
+    const deleted = await queries.withTransaction(async (client) => {
+      const { rows } = await queries.runOn(client, 'app-content-delete', [item.content_id]);
+      if (rows.length) await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'content_delete', 'content_item', String(item.content_id), `Deleted ${item.slug}`]);
+      return rows.length > 0;
+    });
+    setFlash(req, deleted ? 'ok' : 'error', deleted ? 'Deleted for good.' : 'Only an archived item can be deleted, and this one is not archived. Nothing was changed.');
+    return res.redirect(deleted ? '/admin/updates?view=archived' : itemPath(item));
   } catch (err) {
     return next(err);
   }
@@ -1247,8 +1358,8 @@ router.post('/admin/crm/:id/edit', requireRole(ACCESS.crm), refuseTestCrmWrite, 
   }
 });
 
-// Delete an account (admin only). Two steps: a confirm page, then a CSRF POST. An account with inquiries is never deleted,
-// so no inquiry can be lost; its contacts and notes are removed with it (the confirm page says how many).
+// Delete an account (admin only). Two steps: a confirm page, then a CSRF POST. An account with inquiries is never deleted
+// (delete the inquiries first), so none is lost by accident; its contacts and notes are removed with it (the confirm page says how many).
 router.get('/admin/crm/:id/delete', requireRole(ACCESS.crmDelete), loadAccount, async (req, res, next) => {
   try {
     const [counts] = await queries.run('app-crm-delete-counts', [req.account.account_id]);

@@ -122,3 +122,11 @@ GRANT USAGE ON SEQUENCE email_message_email_id_seq TO srca_web; -- app-reply-ins
 GRANT USAGE ON SEQUENCE ai_run_ai_run_id_seq TO srca_web;           -- app-ai-run-insert
 
 -- DELETE is granted only on entry_metric (field sync) and contact + crm_account (Lite CRM delete, which the app refuses when the account has inquiries).
+
+-- Delete inquiry, and archive / delete updates (2026-12-03). The app deletes an inquiry's logged emails and drafts, and keeps its notes
+-- on the account by clearing their inquiry link; the inquiry's focus, support and AI-triage rows go with it (ON DELETE CASCADE).
+GRANT DELETE ON inquiry, email_message TO srca_web;                         -- app-inquiry-delete, app-inquiry-emails-delete
+GRANT UPDATE (inquiry_id) ON crm_note TO srca_web;                          -- app-inquiry-notes-detach
+-- Archiving only sets content_item.archived_at; only an archived item can be deleted (its versions go with it: ON DELETE CASCADE).
+GRANT UPDATE (archived_at) ON content_item TO srca_web;                     -- app-content-archive, app-content-restore
+GRANT DELETE ON content_item TO srca_web;                                   -- app-content-delete
