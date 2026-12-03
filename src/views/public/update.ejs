@@ -1,9 +1,4 @@
-<%#
-  One published update. The body is plain text shown with the escaping tag, so anything that
-  looks like web code (a script tag, an image tag) prints as typed and never runs. Paragraph
-  breaks (a blank line) become separate paragraphs; single line breaks are kept by CSS
-  (white-space: pre-line). No HTML is ever built from the text, so no sanitizer is needed.
-%>
+<%# One published update. The body is shown with the escaping tag, so anything that looks like web code prints as typed and never runs. Blank lines become paragraphs; no HTML is built from the text. %>
 <%
   const date = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'long', year: 'numeric' });
   const paragraphs = item.body.replace(/\r\n/g, '\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);

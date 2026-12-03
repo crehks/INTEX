@@ -1,7 +1,4 @@
-<%#
-  Updates and results: every content item with its newest version. Editing never changes the
-  public site by itself; an item is live only while one of its versions is "published".
-%>
+<%# Updates and results: every item with its newest version. Editing never changes the public site; an item is live only while a version is "published". %>
 <%
   const honiara = { timeZone: 'Pacific/Guadalcanal' };
   const day = (d) => new Date(d).toLocaleDateString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric' });

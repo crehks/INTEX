@@ -1,9 +1,4 @@
-<%#
-  Footer on the kelp (darkest teal) block. The office address, phones and email come
-  from the client's Company Profile (src/content.js). Footer links use the same built
-  flags as the header (src/nav.js). Two <nav> landmarks with their own labels, so
-  screen-reader users can tell site links from staff tools.
-%>
+<%# Footer: office details from src/content.js, links using the same built flags as the header. Two labelled <nav> landmarks so screen-reader users can tell site links from staff tools. %>
 <% const footerLinks = navItems.filter((item) => item.built); const office = org.office; %>
 <footer class="site-footer">
   <div class="wrap site-footer__grid">

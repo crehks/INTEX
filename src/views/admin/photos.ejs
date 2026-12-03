@@ -1,8 +1,4 @@
-<%#
-  Photos and consent: every consent a field worker recorded, who it covers, what depends on
-  it, and a Withdraw action with a required note. Withdrawal is a form POST (CSRF token); the
-  note box opens with <details>, like "Return with a note" on the review queue.
-%>
+<%# Photos and consent: every recorded consent, who it covers, what depends on it, and a Withdraw action that needs a note (form POST with CSRF token). %>
 <%
   const honiara = { timeZone: 'Pacific/Guadalcanal' };
   const day = (d) => new Date(d).toLocaleDateString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric' });

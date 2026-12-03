@@ -1,19 +1,8 @@
-// npm run db:dev-passwords: give the seed staff accounts a real (scrypt) password hash
-// for LOCAL testing.
-//
-// Why this exists: the seed rows in db/sr&c_schema.sql carry placeholder values in
-// app_user.password_hash, not real hashes, so nobody can sign in after `npm run db:load`.
-// Rather than commit a known password, each developer picks their own and passes it
-// through an environment variable; it is never written to a file or printed.
-//
-// Usage (PowerShell; Read-Host keeps the password out of shell history):
-//   $env:DEV_SEED_PASSWORD = Read-Host "Dev password"
-//   npm run db:dev-passwords
-//   Remove-Item Env:DEV_SEED_PASSWORD
-//
-// It connects as the schema OWNER (DB_ADMIN_USER), because the web app's own login is
-// deliberately unable to UPDATE app_user. It refuses to run in production and only
-// touches the seed accounts (@srca.example), never a real staff account.
+// npm run db:dev-passwords: give the seed staff accounts a real scrypt password hash for LOCAL testing.
+// The seed rows have placeholder hashes, so nobody can sign in after `npm run db:load`. Rather than commit a known password, each developer passes
+// theirs in DEV_SEED_PASSWORD; it is never written to a file or printed.
+// Usage (PowerShell): $env:DEV_SEED_PASSWORD = Read-Host "Dev password"; npm run db:dev-passwords; Remove-Item Env:DEV_SEED_PASSWORD
+// Connects as the schema owner (the app login can't UPDATE app_user), refuses to run in production, and only touches @srca.example seed accounts.
 const { Pool } = require('pg');
 const config = require('../src/config');
 const { sslOptions } = require('../src/integrations/db');
@@ -45,8 +34,7 @@ async function main() {
     const { rows } = await admin.query(
       'SELECT user_id, email, role FROM app_user WHERE email LIKE $1 ORDER BY user_id', [SEED_DOMAIN]);
     for (const user of rows) {
-      // A separate hash per account: each gets its own random salt, so the stored
-      // values all differ even though the password is the same.
+      // A separate hash per account, each with its own random salt.
       const hash = await hashPassword(password);
       await admin.query('UPDATE app_user SET password_hash = $1 WHERE user_id = $2', [hash, user.user_id]);
       console.log(`[dev-passwords] ${user.email} (${user.role}) updated`);

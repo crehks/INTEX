@@ -1,11 +1,5 @@
-// Admin navigation (the sidebar). Each item's role comes from src/access.js, the same
-// value its route passes to requireRole, so the menu always matches what the server
-// allows. Hiding a link is a courtesy, not the security: the route's own requireRole
-// check is what refuses access.
-//
-// Design overhaul 2026-12-01 (team notes): a sidebar instead of a top bar, tabs for each
-// task type, and a count beside an item when work is waiting (`badge` names a key in
-// res.locals.navCounts). Items with built: false open the shared "not built yet" page.
+// Admin sidebar. Each item's role comes from src/access.js, the same value its route uses, so the menu matches what the server allows.
+// Hiding a link is a courtesy; the route's own role check is the security. `badge` names a count in res.locals.navCounts; built: false opens the shared placeholder page.
 const { ACCESS } = require('./access');
 
 module.exports = [

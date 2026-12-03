@@ -1,17 +1,15 @@
-// Inquiry form: read and check what the visitor sent (brief, "Draft database fields:
-// Inquiry form"). The server is the real check; the browser's `required` attributes
-// are only a convenience. Returns clean values plus one plain-language message per
-// field, keyed by the field's name, so the page can show each next to its field.
+// Read and check the inquiry form. The server is the real check (the browser's `required` is only a convenience).
+// Returns clean values plus one plain message per field so the page can show it next to the field.
 
 const MAX = { name: 120, email: 254, phone: 40, organization: 160, role: 100, region: 80, program: 120, message: 4000 };
 
-// Which conditional fields each inquiry type uses (codes from inquiry_type).
+// Which conditional fields each inquiry type uses.
 const ORG_REQUIRED = ['funder', 'university', 'business'];       // "if not an individual"
 const GIVING_TYPES = ['donor', 'funder'];                           // "donors and funders only"
 const UNIVERSITY_TYPES = ['university'];                            // "universities only"
 
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
-// Checkbox groups arrive as a string (one box) or an array (several boxes).
+// Checkbox groups arrive as a string (one box) or an array (several).
 const list = (v) => (Array.isArray(v) ? v : v === undefined ? [] : [v]).map(Number).filter(Number.isInteger);
 
 /**
@@ -47,7 +45,7 @@ function readInquiry(body, lookups) {
   if (!type) errors.inquiry_type_id = 'Choose what kind of inquiry this is.';
   if (!values.full_name) errors.full_name = 'Enter your name.';
   else if (values.full_name.length > MAX.name) errors.full_name = `Keep your name under ${MAX.name} characters.`;
-  // A simple shape check (something@something.something); the reply itself proves the address.
+  // Simple shape check; the reply itself proves the address.
   if (!values.email) errors.email = 'Enter your email address so we can reply.';
   else if (values.email.length > MAX.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = 'Enter an email address like name@example.com.';
   if (values.phone && values.phone.length > MAX.phone) errors.phone = `Keep the phone number under ${MAX.phone} characters.`;
@@ -59,8 +57,7 @@ function readInquiry(body, lookups) {
   if (!values.focus_area_ids.length) errors.focus_area_ids = 'Choose at least one focus area.';
   if (!values.support_type_ids.length) errors.support_type_ids = 'Choose at least one type of support.';
 
-  // Conditional fields: kept only for the types that use them, so a donor's form never
-  // saves a stray university name, for example.
+  // Conditional fields are kept only for the types that use them.
   if (code && GIVING_TYPES.includes(code)) {
     if (values.giving_range_id && !lookups.ranges.some((r) => r.giving_range_id === values.giving_range_id)) errors.giving_range_id = 'Choose a giving range from the list.';
   } else {
@@ -77,7 +74,7 @@ function readInquiry(body, lookups) {
   else if (values.message.length > MAX.message) errors.message = `Keep your message under ${MAX.message} characters.`;
   if (!values.consent) errors.consent = 'Tick the box so we are allowed to contact you.';
 
-  // Source page is captured automatically (hidden field). Only a same-site path is kept.
+  // Source page is a hidden field; only a same-site path is kept.
   if (!/^\/[^\s]{0,199}$/.test(values.source_page) || values.source_page.startsWith('//')) values.source_page = '/contact';
 
   return { values, errors };

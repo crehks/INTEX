@@ -1,15 +1,6 @@
-<%#
-  Field entry form. One column, large touch targets, labels above inputs, and every
-  message written next to the field it is about (plus a summary at the top on submit).
-
-  The form needs JavaScript (GPS, saving to the phone's queue, the fetch() sync), so it
-  is handled by /js/field-form.js, never by a normal form POST; <noscript> says so.
-  Offline-first: "Save entry" writes to the phone (IndexedDB) first and then tries to
-  send. With ?id=<uuid> the same form edits a saved entry (same UUID, newer time).
-  This HTML holds no personal data or CSRF token, so the service worker may cache it.
-  Metric fieldsets carry data-metric so the script shows only the ones the chosen entry
-  type allows (rules come from the server in #field-rules, the same rules it validates).
-%>
+<%# Field entry form: one column, large touch targets, messages next to each field. It needs JavaScript (GPS, saving to the phone, fetch sync), handled by /js/field-form.js.
+  "Save entry" writes to the phone first, then tries to send; ?id=<uuid> edits a saved entry. No personal data or CSRF token in the HTML, so the service worker may cache it.
+  data-metric lets the script show only the metrics the chosen type allows (rules from #field-rules). %>
 <%- include('_status') %>
 
 <main id="main" class="app-main" tabindex="-1">

@@ -1,11 +1,5 @@
-<%#
-  Review queue: every pending field entry (Q10), oldest first, with its numbers, note,
-  GPS and consent, and the two decisions a reviewer makes. No JavaScript: approve and
-  return are ordinary form POSTs with the session's CSRF token, and "Return" opens with
-  <details> so its note box only takes space when it is needed.
-  An entry the reviewer recorded themself shows a note instead of the buttons (the
-  database CHECK would refuse it anyway; routes/admin.js turns that into a message).
-%>
+<%# Review queue: pending field entries, oldest first, with numbers, note, GPS and consent, and the approve/return decisions (plain form POSTs, no JavaScript).
+  An entry the reviewer recorded themself shows a note instead of buttons (the database would refuse it anyway). %>
 <%
   const honiara = { timeZone: 'Pacific/Guadalcanal' };
   const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });

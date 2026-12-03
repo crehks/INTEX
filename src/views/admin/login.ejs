@@ -1,11 +1,4 @@
-<%#
-  Sign-in for ALL staff: office staff land on the dashboard, field staff on the field app,
-  chosen by the role on their account (routes/admin.js homeFor), so nobody has to pick.
-  Works on a phone (one column, the brand panel shrinks to a strip) and on a desktop
-  (split screen). Plain HTML form, no JavaScript. One generic error for every failure.
-  Labels sit above the fields, and autocomplete hints let password managers fill both
-  fields (WCAG 2.2 3.3.8, accessible authentication: no puzzle; pasting works).
-%>
+<%# Sign-in for all staff. The role on the account decides where they land (dashboard or field app), so nobody picks. Plain form, one generic error, autocomplete hints so password managers work. %>
 <div class="sign-in">
   <section class="sign-in__brand" aria-label="Solomon Rise &amp; Care">
     <a class="sign-in__home" href="/">

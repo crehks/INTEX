@@ -1,13 +1,6 @@
-// npm run db:load: (re)creates the 35-table schema and sample data from
-// db/sr&c_schema.sql, then applies the app's least-privilege role (db/app-role.sql).
-//
-// Run through Node and the pg driver instead of psql, so it works on any machine
-// with `npm install` and does not depend on which psql version is installed.
-// It connects as the schema OWNER (DB_ADMIN_USER), never as the app's login: the app
-// role is deliberately unable to drop or create tables.
-//
-// WARNING: the schema starts with DROP TABLE IF EXISTS. Never point this at a
-// database that holds real data (for example production RDS after launch).
+// npm run db:load: (re)creates the 35-table schema and sample data from db/sr&c_schema.sql, then applies the app's least-privilege role (db/app-role.sql).
+// Runs through Node and pg instead of psql so it works on any machine. Connects as the schema owner, never the app login.
+// WARNING: the schema starts with DROP TABLE IF EXISTS. Never point this at a database with real data.
 const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
@@ -27,9 +20,7 @@ const admin = new Pool({
   max: 1,
 });
 
-// Local convenience only: if the app logs in as a different user than the owner,
-// make sure that login exists and belongs to srca_web. On AWS the DBA creates the
-// login by hand (its password must not pass through a script in the repo).
+// Local convenience only: make sure the app's login exists and belongs to srca_web. On AWS the DBA creates it by hand so its password never passes through a script.
 async function ensureLocalAppLogin() {
   if (config.db.user === config.dbAdmin.user) {
     console.log('[db:load] App and owner use the same login; skipping app login setup (set DB_ADMIN_USER to separate them).');
@@ -40,7 +31,7 @@ async function ensureLocalAppLogin() {
     const name = client.escapeIdentifier(config.db.user);
     const pass = client.escapeLiteral(config.db.password);
     const { rowCount } = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [config.db.user]);
-    // CREATE/ALTER ROLE cannot take bind parameters, hence the escaping helpers above.
+    // CREATE/ALTER ROLE can't take bind parameters, hence the escaping helpers above.
     await client.query(`${rowCount ? 'ALTER' : 'CREATE'} ROLE ${name} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT PASSWORD ${pass}`);
     await client.query(`GRANT srca_web TO ${name}`);
     console.log(`[db:load] App login "${config.db.user}" is a member of srca_web.`);
@@ -56,8 +47,7 @@ async function main() {
   }
 
   console.log(`[db:load] Loading ${path.relative(process.cwd(), SCHEMA)} into ${config.db.database} on ${config.db.host}:${config.db.port} as ${config.dbAdmin.user}`);
-  // Both files are plain SQL with no bind parameters, so one simple-protocol call each
-  // runs them exactly as psql -f would.
+  // Both files are plain SQL with no bind parameters, so one call each runs them as psql -f would.
   await admin.query(fs.readFileSync(SCHEMA, 'utf8'));
   await admin.query(fs.readFileSync(APP_ROLE, 'utf8'));
   console.log(`[db:load] Applied ${path.relative(process.cwd(), APP_ROLE)} (role srca_web).`);

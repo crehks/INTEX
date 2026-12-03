@@ -1,10 +1,4 @@
-<%#
-  Site header. Links come from src/nav.js; only pages marked built: true are shown, so
-  visitors never land on a "coming soon" page from the menu. "Get involved" is the one
-  solid button (team note: the most prominent item in the navigation bar) and leads to
-  the inquiry paths. There is deliberately no donate button (out of scope, client).
-  The logo is the shell mark with no background square (team note), beside the name.
-%>
+<%# Site header. Only pages marked built: true appear (src/nav.js). "Get involved" is the one solid button; there is deliberately no donate button (out of scope). %>
 <%
   const shown = navItems.filter((item) => item.built && !item.footerOnly);
   const links = shown.filter((item) => !item.isAction);

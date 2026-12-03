@@ -1,7 +1,5 @@
-// Admin site: staff sign-in/sign-out, the dashboard, and role-gated placeholders for
-// features built in later passes. Every page under /admin except the sign-in page
-// needs a signed-in user (requireLogin); some also need a minimum role (requireRole).
-// CSRF is checked app-wide (app.js) on every POST, including sign-in and sign-out.
+// Staff area: sign-in/out, dashboard, review queue, inquiries, CRM export, content (CMS) and photo consent.
+// Everything under /admin except the sign-in page needs a login; each route then names the lowest role allowed.
 const express = require('express');
 const queries = require('../db');
 const { verifyPassword } = require('../password');
@@ -20,23 +18,18 @@ const ai = require('../integrations/ai');
 
 const router = express.Router();
 
-// One message for every sign-in failure (unknown email, wrong password, deactivated
-// account), so the form never reveals which emails have accounts.
+// One message for every sign-in failure so the form never reveals which emails have accounts.
 const GENERIC_FAILURE = 'That email and password do not match an active staff account. Check both and try again.';
 
-// Failed sign-ins always take at least this long, plus a little random jitter. scrypt
-// already makes both paths slow, but padding to a floor hides the smaller timing
-// differences (a database miss is faster than a hit) and slows guessing a bit more.
+// Failed sign-ins always take about the same time, so response speed doesn't reveal whether an email exists.
 const FAILURE_FLOOR_MS = 600;
 function padFailure(startedAt) {
   const wait = FAILURE_FLOOR_MS + Math.floor(Math.random() * 200) - (Date.now() - startedAt);
   return new Promise((resolve) => setTimeout(resolve, Math.max(0, wait)));
 }
 
-// One sign-in page for office staff and field staff (design notes 2026-12-01). `next` is
-// empty unless a page sent the person here (e.g. /field when their session expired);
-// empty means "go where this role works": field staff (viewer) to the field app,
-// editors and admins to the dashboard. Chosen by role, never by a box the user ticks.
+// One sign-in page for all staff. After sign-in, field staff (viewer) go to /field and everyone else to /admin,
+// unless a page sent them here with a safe ?next= address.
 const loginView = (overrides) => ({
   layout: 'layouts/admin',
   title: 'Sign in',
@@ -50,14 +43,14 @@ const loginView = (overrides) => ({
 const homeFor = (role) => (role === 'viewer' ? '/field' : '/admin');
 const askedReturn = (value) => (typeof value === 'string' && value !== '' ? safeReturnPath(value) : '');
 
-// Short address for staff to remember or bookmark.
+// Short address for staff to bookmark.
 router.get('/login', (req, res) => res.redirect('/admin/login'));
 
-// ---------- Sign in ----------
+// Sign in
 
 router.get('/admin/login', (req, res) => {
   const next = askedReturn(req.query.next);
-  // Already signed in: skip the form. (A deactivated user is caught by requireLogin there.)
+  // Already signed in: skip the form.
   if (req.session.userId && req.session.mfaPassed) return res.redirect(next || '/admin');
   const notice = req.query.signedout === '1' ? 'You are signed out.' : null;
   return res.render('admin/login', loginView({ next, notice }));
@@ -70,12 +63,10 @@ router.post('/admin/login', loginLimiter, async (req, res, next) => {
   const returnTo = askedReturn(req.body.next);
 
   try {
-    // Over-long input is refused without a database call (254 = the email column's
-    // size); scrypt still runs below so the timing matches every other failure.
+    // Over-long input is refused without a database call; scrypt still runs below so timing matches other failures.
     const looksValid = email.length > 0 && email.length <= 254 && password.length > 0 && password.length <= 1024;
 
-    // Local test accounts first (src/testAccounts.js): no database involved. A test
-    // email never falls through to the database, so the two can't be confused.
+    // Local test accounts are checked first and never fall through to the database.
     const testUser = looksValid ? testAccounts.signIn(email, password) : null;
     let user = testUser;
     let passwordOk = Boolean(testUser);
@@ -86,7 +77,7 @@ router.post('/admin/login', loginLimiter, async (req, res, next) => {
           found = await queries.run('app-login-user', [email]);
         } catch (err) {
           if (!isDbDown(err)) throw err;
-          // No database: say so plainly instead of a generic error page.
+          // Database down: say so instead of showing a generic error page.
           console.error('[login] database not reachable:', err.message);
           return res.status(503).render('admin/login', loginView({
             email, next: returnTo,
@@ -97,7 +88,7 @@ router.post('/admin/login', loginLimiter, async (req, res, next) => {
         }
       }
       [user] = found;
-      // verifyPassword runs scrypt even when there is no user (against a dummy hash).
+      // verifyPassword runs even when there is no user, so timing stays the same.
       passwordOk = await verifyPassword(password, user && user.password_hash);
     }
 
@@ -106,29 +97,17 @@ router.post('/admin/login', loginLimiter, async (req, res, next) => {
       return res.status(401).render('admin/login', loginView({ email, next: returnTo, error: GENERIC_FAILURE }));
     }
 
-    // New session id on sign-in, so a session id planted or seen before sign-in
-    // (session fixation) is worthless afterwards. Old values, including the old CSRF
-    // token, are discarded; the next form gets a fresh token.
+    // New session id at sign-in, so a session id seen before sign-in (session fixation) is useless.
     req.session.regenerate((regenErr) => {
       if (regenErr) return next(regenErr);
       req.session.userId = user.user_id;
-      // Marks a local test account, so requireLogin never looks it up in the database.
+      // Marks a local test account so requireLogin skips the database lookup.
       if (user.isTest) req.session.testAccount = true;
 
-      // ===================== MFA HOOK (TOTP, Thursday) =====================
-      // The password is correct. When app_user.mfa_enabled_at is set, the TOTP step
-      // goes HERE, before the session is marked as fully signed in:
-      //   if (user.mfa_enabled_at) {
-      //     req.session.mfaPassed = false;            // requireLogin keeps refusing
-      //     return req.session.save(() => res.redirect(
-      //       `/admin/login/totp?next=${encodeURIComponent(returnTo)}`));
-      //   }
-      // The TOTP route then checks the code against the decrypted mfa_secret_enc and
-      // only then sets mfaPassed = true. Until it exists, password alone signs in.
-      // =====================================================================
+      // MFA (TOTP) goes here once built: check the code before setting mfaPassed. Until then a password alone signs in.
       req.session.mfaPassed = true;
 
-      // Save before redirecting so the next request already sees the signed-in session.
+      // Save before redirecting so the next request sees the signed-in session.
       return req.session.save((saveErr) => {
         if (saveErr) return next(saveErr);
         if (user.isTest) clearFieldOwner(req, res);
@@ -141,40 +120,33 @@ router.post('/admin/login', loginLimiter, async (req, res, next) => {
   }
 });
 
-// ---------- Sign out ----------
-// A POST (with the CSRF token, checked app-wide) rather than a link, so another site
-// cannot sign staff out by embedding /admin/logout in an image or link.
+// Sign out
+// A POST (CSRF-protected), not a link, so another site cannot sign staff out.
 router.post('/admin/logout', (req, res, next) => {
   req.session.destroy((err) => {
     if (err) return next(err);
-    // Remove the browser's cookie too; the server-side session is already gone.
+    // Also remove the browser's cookie.
     res.clearCookie('srca.sid', { httpOnly: true, sameSite: 'lax', secure: req.secure });
     clearFieldOwner(req, res);
     return res.redirect('/admin/login?signedout=1');
   });
 });
 
-// ---------- Everything else under /admin needs a signed-in user ----------
-// Registered after the sign-in/sign-out routes so those stay reachable. Unknown
-// /admin/* URLs also hit this first, so a signed-out visitor cannot probe which admin
-// pages exist.
+// Everything below needs a signed-in user. Registered after sign-in so those pages stay reachable,
+// and unknown /admin/* URLs also require login so visitors cannot probe which pages exist.
 router.use('/admin', requireLogin);
 
-// Staff pages hold donors' and partners' personal details. Tell browsers and proxies not
-// to keep them, so the Back button on a shared computer cannot reopen a page after sign-out.
-// A route that sets its own Cache-Control (review queue, CSV export) simply overrides this.
+// Staff pages hold personal details, so tell browsers not to cache them (the Back button can't reopen a page after sign-out).
+// Routes that set their own Cache-Control override this.
 router.use('/admin', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });
 
-// Sidebar counts (design notes: the number of waiting items beside each tool's name).
-// Read on every staff page so the numbers are never stale; both are small queries.
-// A failure only hides the counts, it never blocks the page.
+// Sidebar counts of waiting items. A failure only hides the counts; it never blocks the page.
 router.use('/admin', async (req, res, next) => {
   try {
-    // Only count what this person may open (src/access.js), so no number hints at data
-    // their role can't see.
+    // Only count what this role may open, so a number never hints at hidden data.
     const counts = {};
     if (hasRole(req.user, ACCESS.reviewQueue)) counts.pendingReview = (await queries.run('q10')).length;
     if (hasRole(req.user, ACCESS.inquiries)) counts.overdueInquiries = (await queries.run('q08')).length;
@@ -186,8 +158,7 @@ router.use('/admin', async (req, res, next) => {
   next();
 });
 
-// Dashboard. The IS 403 "meaningful metric for logged-in users": live counts from the
-// database, each tied to the job a reviewer does next.
+// Dashboard: live counts from the database (the IS 403 metric for logged-in users).
 router.get('/admin', requireRole(ACCESS.dashboard), async (req, res, next) => {
   try {
     const [pendingRows, overdueRows, [approved]] = await Promise.all([
@@ -207,36 +178,31 @@ router.get('/admin', requireRole(ACCESS.dashboard), async (req, res, next) => {
     });
   } catch (err) {
     if (!isDbDown(err)) return next(err);
-    // No database: the dashboard still renders, with a note instead of the counts.
+    // Database down: show the dashboard with a note instead of counts.
     res.render('admin/dashboard', { layout: 'layouts/admin', title: 'Dashboard', metrics: null, dbDown: DB_DOWN_MESSAGE, countedAt: new Date() });
   }
 });
 
-// Test accounts (local only) have no row in app_user, so they cannot be the reviewer on
-// an approval or return. Say so instead of letting the database refuse it.
+// Test accounts have no app_user row, so they cannot approve or return entries; say so plainly.
 function refuseTestAccount(req, res, next) {
   if (!req.user.isTest) return next();
   setFlash(req, 'error', 'Test accounts can look around but cannot approve or return entries. Sign in with a real staff account to do that.');
   return res.redirect('/admin/review');
 }
 
-// Placeholders for later passes, already behind their final role rules so the rules
-// can be tested now. Each renders the shared admin placeholder.
+// Placeholder pages already behind their final role rules.
 const placeholder = (title, intro) => (req, res) => res.render('admin/placeholder', {
   layout: 'layouts/admin', title, intro,
 });
 
-// ---------- Review queue (editor and admin) ----------
-// Only approved entries count on the public site (Q1 reads review_status = 'approved'),
-// so this page is the gate between a field worker's phone and the Home page numbers.
+// Review queue (editor and admin)
+// Only approved entries reach the public site, so this is the gate between a field phone and the home page numbers.
 
-// One-time messages after approve/return. Post/redirect/get: the action redirects back to
-// the queue and the message rides in the session, so a reload never repeats the action.
+// One-time message after an action. The action redirects, so reloading never repeats it.
 function setFlash(req, kind, message) { req.session.flash = { kind, message }; }
 function takeFlash(req) { const f = req.session.flash || null; delete req.session.flash; return f; }
 
-// The schema's CHECK field_entry_ck2 (reviewed_by <> recorded_by) is the real rule; the
-// database refuses the update and we turn that error into a sentence, never a stack trace.
+// The database rule (reviewer can't be the recorder) is the real check; we only turn its error into a sentence.
 const isOwnEntryViolation = (err) => err && err.code === '23514' && err.constraint === 'field_entry_ck2';
 const OWN_ENTRY_MESSAGE = 'You recorded this entry, so another editor or admin has to review it. Nothing was changed.';
 
@@ -251,11 +217,10 @@ router.get('/admin/review', requireRole(ACCESS.reviewQueue), async (req, res, ne
       queries.run('app-review-consents'),
       queries.run('app-review-photos'),
     ]);
-    // Earlier review of a now-pending entry = it was edited after that review. Optional:
-    // if the audit-read grant is missing (older database), the page still works, no label.
+    // Shows when an entry was edited after an earlier review. Optional: the page still works without it.
     const prior = await queries.run('app-review-prior').catch((err) => { console.error('[review/prior]', err.message); return []; });
     const priorMap = Object.fromEntries(prior.map((r) => [r.entity_id, r]));
-    // Attach the related rows without repeating each entry once per metric/person.
+    // Group metrics, consents and photos under their entry.
     const byEntry = (rows) => rows.reduce((map, r) => {
       (map[r.entry_id] = map[r.entry_id] || []).push(r);
       return map;
@@ -288,14 +253,13 @@ router.get('/admin/review/photos/:id.jpg', requireRole(ACCESS.reviewQueue), asyn
   }
 });
 
-// Approve: Q11 (the update and its audit_log row in one statement). CSRF is checked
-// app-wide from the hidden _csrf field in the form.
+// Approve: one statement updates the entry and writes the audit row.
 router.post('/admin/review/:id/approve', requireRole(ACCESS.reviewQueue), refuseTestAccount, async (req, res, next) => {
   const id = req.params.id;
   if (!isUuid(id)) { setFlash(req, 'error', 'That entry could not be found.'); return res.redirect('/admin/review'); }
   try {
     const rows = await queries.run('q11', [id, req.user.user_id]);
-    // No row back = missing, or someone else already reviewed it (two reviewers at once).
+    // No row back means missing or already reviewed by someone else.
     if (rows.length) setFlash(req, 'ok', 'Entry approved. It now counts toward the public results.');
     else setFlash(req, 'error', 'That entry was already reviewed by someone else, or no longer exists. Nothing was changed.');
   } catch (err) {
@@ -305,7 +269,7 @@ router.post('/admin/review/:id/approve', requireRole(ACCESS.reviewQueue), refuse
   return res.redirect('/admin/review');
 });
 
-// Return (reject) with a note the field worker will see on their phone.
+// Return an entry with a note the field worker sees.
 router.post('/admin/review/:id/reject', requireRole(ACCESS.reviewQueue), refuseTestAccount, async (req, res, next) => {
   const id = req.params.id;
   const note = typeof req.body.review_note === 'string' ? req.body.review_note.trim() : '';
@@ -325,22 +289,15 @@ router.post('/admin/review/:id/reject', requireRole(ACCESS.reviewQueue), refuseT
   return res.redirect('/admin/review');
 });
 
-// ---------- Inquiries (editor and admin) ----------
-// Inquiries hold donors' and partners' personal details, so the whole group is
-// ACCESS.inquiries (editor+). Every write is a POST: CSRF-checked app-wide (app.js),
-// refused for local test accounts (they have no app_user row to record), and answered with
-// a flash message and a redirect, so reloading a page never repeats the action.
+// Inquiries (editor and admin)
+// These hold personal details, so editor and above only. Writes are POSTs (CSRF-checked), refused for test accounts, and redirect afterwards.
 
-// Ids in the address are plain integers. Anything else (letters, a leading zero, 20
-// digits) is not an inquiry, so it falls through to the 404 page without a database call.
+// Ids in the address are plain integers; anything else is a 404 with no database call.
 const ID_PATTERN = /^[1-9]\d{0,8}$/;
 const SMALLINT_MAX = 32767;
 const INT_MAX = 2147483647;
 
-// One list filter from the address bar. Empty = no filter (Q7 treats NULL as "any").
-// A value that is not a whole number in range is dropped and reported on the page; it is
-// never put into SQL text. The accepted number then travels to Postgres as a bind
-// parameter ($1..$4 in Q7), so even a valid value cannot change the query's shape.
+// Read one list filter. A bad value is dropped and reported; valid values go to the query as bind parameters, never into SQL text.
 function readFilter(raw, max) {
   if (raw === undefined || raw === '') return { value: null, bad: false };
   if (typeof raw === 'string' && ID_PATTERN.test(raw) && Number(raw) <= max) return { value: Number(raw), bad: false };
@@ -358,7 +315,7 @@ router.get('/admin/inquiries', requireRole(ACCESS.inquiries), async (req, res, n
   const view = { layout: 'layouts/admin', title: 'Inquiries', flash: takeFlash(req), ignored };
   try {
     const [rows, overdueRows, types, statuses, owners, pillars] = await Promise.all([
-      // Q7 parameters, in order: type, status, owner, pillar (NULL = no filter).
+      // Filters in order: type, status, owner, pillar (NULL means any).
       queries.run('q07', [filters.type.value, filters.status.value, filters.owner.value, filters.pillar.value]),
       queries.run('q08'), // Q8: inquiries with no staff reply after 5 business days
       queries.run('app-inquiry-types'),
@@ -366,7 +323,7 @@ router.get('/admin/inquiries', requireRole(ACCESS.inquiries), async (req, res, n
       queries.run('app-staff-owners'),
       queries.run('app-focus-areas'),
     ]);
-    // A row is overdue when Q8 lists its inquiry_id (Q8 already skips closed inquiries).
+    // Overdue = listed by the 5-day overdue query.
     const overdue = new Set(overdueRows.map((r) => r.inquiry_id));
     const inquiries = rows.map((r) => ({ ...r, overdue: overdue.has(r.inquiry_id) }));
     res.render('admin/inquiries', {
@@ -386,15 +343,14 @@ router.get('/admin/inquiries', requireRole(ACCESS.inquiries), async (req, res, n
   }
 });
 
-// Test accounts can read inquiries but not change them (no app_user row for the note
-// author, the reply sender or the person who closes).
+// Test accounts can read inquiries but not change them (no app_user row to record the change).
 function refuseTestInquiryWrite(req, res, next) {
   if (!req.user.isTest) return next();
   setFlash(req, 'error', 'Test accounts can look around but cannot change inquiries. Sign in with a real staff account to do that.');
   return res.redirect(ID_PATTERN.test(req.params.id) ? `/admin/inquiries/${req.params.id}` : '/admin/inquiries');
 }
 
-// Loads the inquiry named in the address onto req.inquiry. A bad or unknown id is a 404.
+// Load the inquiry named in the address; a bad or unknown id is a 404.
 async function loadInquiry(req, res, next) {
   if (!ID_PATTERN.test(req.params.id) || Number(req.params.id) > INT_MAX) return next('route');
   try {
@@ -424,7 +380,7 @@ router.get('/admin/inquiries/:id', requireRole(ACCESS.inquiries), loadInquiry, a
       queries.run('app-inquiry-types'),
       queries.run('app-focus-areas'),
     ]);
-    // Same Q8 rule as the list: this inquiry is overdue when Q8 lists it.
+    // Same overdue rule as the list.
     const overdue = overdueRows.some((r) => r.inquiry_id === inquiry.inquiry_id);
     const draft = draftRows[0] || null;
     res.render('admin/inquiry', {
@@ -440,12 +396,9 @@ router.get('/admin/inquiries/:id', requireRole(ACCESS.inquiries), loadInquiry, a
   }
 });
 
-// AI triage and first-draft reply (brief: "AI-assisted features"). A staff member presses the
-// button, so bots on the public form can never make the app spend money; the model is called
-// from the server only, with the message text (contact details removed), never the sender's
-// name, email or phone. The answer is saved as a SUGGESTION (ai_triage) and a DRAFT email;
-// nothing is sent or assigned. Every call is logged in ai_run, and the number of calls in any
-// 24 hours is capped (config.ai.dailyCap), which bounds the bill whatever anyone does.
+// AI triage and draft reply. A staff member presses the button, so bots can't spend money. Only the message text goes
+// to the model (no name, email or phone). The result is saved as a suggestion and a draft; nothing is sent or assigned.
+// Every call is logged and capped per 24 hours to bound cost.
 router.post('/admin/inquiries/:id/ai', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
@@ -472,14 +425,13 @@ router.post('/admin/inquiries/:id/ai', requireRole(ACCESS.inquiries), refuseTest
         });
         const usage = result.usage || {};
         if (!result.available) {
-          // A call that failed still counts toward the cap and is logged; "off" never reaches here.
+          // A failed call still counts toward the cap and is logged.
           if (result.called) await queries.run('app-ai-run-insert', [config.ai.model, ai.PROMPT_VERSION, 'failed', usage.inputTokens ?? null, usage.outputTokens ?? null]);
           setFlash(req, 'error', 'AI unavailable right now. Triage and reply by hand; nothing was changed. You can try again in a minute.');
         } else {
           const v = result.value;
           const [run] = await queries.run('app-ai-run-insert', [result.model, result.promptVersion, 'ok', usage.inputTokens ?? null, usage.outputTokens ?? null]);
-          // Suggested owner = the default owner of the type the AI chose (a plain rule, so no
-          // staff names are sent to the model), and only if that person is still an active editor/admin.
+          // Suggested owner = the default owner of the chosen type (so no staff names go to the model), if still active.
           const typeRow = types.find((t) => t.inquiry_type_id === v.typeId);
           const owner = typeRow && owners.some((o) => o.user_id === typeRow.default_owner_user_id) ? typeRow.default_owner_user_id : null;
           try {
@@ -504,8 +456,7 @@ router.post('/admin/inquiries/:id/ai', requireRole(ACCESS.inquiries), refuseTest
   }
 });
 
-// Record the staff member's decision about the AI suggestion. The AI's own answer
-// (predicted_*) is never changed, so Q13 can measure how often staff accept or override it.
+// Record staff's decision on the AI suggestion. The AI's own answer is never changed, so we can measure how often it is overridden.
 router.post('/admin/inquiries/:id/ai-review', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
@@ -534,7 +485,7 @@ router.post('/admin/inquiries/:id/ai-review', requireRole(ACCESS.inquiries), ref
   }
 });
 
-// Set the account's CRM status (New ... Closed).
+// Set the account's CRM status.
 router.post('/admin/inquiries/:id/status', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
@@ -552,7 +503,7 @@ router.post('/admin/inquiries/:id/status', requireRole(ACCESS.inquiries), refuse
   }
 });
 
-// Set (or clear) the account's owner.
+// Set or clear the account's owner.
 router.post('/admin/inquiries/:id/owner', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
@@ -571,7 +522,7 @@ router.post('/admin/inquiries/:id/owner', requireRole(ACCESS.inquiries), refuseT
   }
 });
 
-// Add a staff note to the account, tied to this inquiry.
+// Add a staff note to the account.
 router.post('/admin/inquiries/:id/note', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
@@ -587,9 +538,8 @@ router.post('/admin/inquiries/:id/note', requireRole(ACCESS.inquiries), refuseTe
   }
 });
 
-// "Log reply sent": send the reply through the mail stub, then record it as a sent
-// staff_reply. That row is what clears the 5-business-day flag (Q8 looks for it).
-// Order matters: the email goes first, so a failed send is never recorded as sent.
+// Log a reply: send the email first, then record it, so a failed send is never logged as sent.
+// The logged reply clears the 5-day flag.
 router.post('/admin/inquiries/:id/reply', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
@@ -615,7 +565,7 @@ router.post('/admin/inquiries/:id/reply', requireRole(ACCESS.inquiries), refuseT
   }
 });
 
-// Close the inquiry (sets closed_at; Q8 and the sidebar count then skip it).
+// Close the inquiry (it then drops out of the overdue list and sidebar count).
 router.post('/admin/inquiries/:id/close', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
@@ -628,30 +578,26 @@ router.post('/admin/inquiries/:id/close', requireRole(ACCESS.inquiries), refuseT
   }
 });
 
-// ---------- CRM export (admin only) ----------
-// The page (GET) only explains; the download is a POST so the CSRF token protects it and a
-// link or image on another site can never trigger an export or fill the audit log.
+// CRM export (admin only)
+// The download is a POST so a link or image on another site can't trigger it.
 router.get('/admin/export', requireRole(ACCESS.crmExport), (req, res) => {
   res.render('admin/export', { layout: 'layouts/admin', title: 'CRM export', flash: takeFlash(req) });
 });
 
 router.post('/admin/export', requireRole(ACCESS.crmExport), async (req, res, next) => {
-  // The export is recorded in audit_log against a staff member; a local test account has
-  // no app_user row to record, so it is refused like every other test-account write.
+  // The export is logged to audit_log against a staff member, so test accounts are refused.
   if (req.user.isTest) {
     setFlash(req, 'error', 'Test accounts can look around but cannot export. Sign in with a real admin account to do that.');
     return res.redirect('/admin/export');
   }
   try {
-    // Q16 is two statements: the SELECT, then the audit_log INSERT. queries.run() runs a
-    // multi-statement file inside ONE transaction, one statement per call, so the audit row
-    // exists only if the rows were read, and a failure leaves neither. $1 = who, $2 = detail.
+    // One transaction: read the rows and write the audit row together, so neither exists without the other.
     const rows = await queries.run('q16', [req.user.user_id, 'CRM export (CSV download)']);
     const csv = toCsv(
       ['Account', 'Organization', 'Status', 'Owner', 'Contact', 'Email', 'Country'],
       rows.map((r) => [r.name, r.is_organization ? 'Yes' : 'No', r.status, r.owner, r.full_name, r.email, r.country_code]),
     );
-    // Dated in Honiara time, the office's calendar day.
+    // Dated in Honiara time (the office's day).
     const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Pacific/Guadalcanal' });
     res.set({
       'Content-Type': 'text/csv; charset=utf-8',
@@ -670,15 +616,9 @@ router.get('/admin/users', requireRole(ACCESS.staffAccounts), placeholder(
   'Staff accounts',
   'Add staff, change roles and deactivate accounts. Built in a later pass.',
 ));
-// Tabs from the team design notes (manage inquiries, the Lite CRM, publish updates and
-// results, photo/consent management). Behind their intended role rules now; the tools
-// themselves are later passes. Inquiries already save from the public form (POST /contact).
-// ---------- Updates and results: the CMS (editor and admin) ----------
-// An item (content_item) has numbered versions (content_version). Saving an edit ALWAYS
-// adds a new DRAFT version; nothing a visitor sees changes until someone presses Publish.
-// Publish makes the chosen draft the live version and archives the one that was live, in
-// one transaction, so an item never has two published versions (Q5 reads every
-// published row). Editors and admins may both publish (brief: "editor or admin").
+// Updates and results (CMS), editor and admin
+// Each item has numbered versions. Saving always creates a new draft; the public site changes only when a draft is published,
+// which archives the live version in the same transaction so an item never has two live versions.
 
 const CONTENT_TYPES = [
   { code: 'story', label: 'Story' },
@@ -689,14 +629,14 @@ const CONTENT_TYPES = [
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const BODY_MAX = 6000; // the app-wide form limit is 10 KB (app.js), so a body must fit under it
 
-// Test accounts have no app_user row (created_by / published_by must point at one).
+// Test accounts have no app_user row to record as author or publisher.
 const refuseTestTo = (backTo, what) => (req, res, next) => {
   if (!req.user.isTest) return next();
   setFlash(req, 'error', `Test accounts can look around but cannot ${what}. Sign in with a real staff account to do that.`);
   return res.redirect(backTo(req));
 };
 
-// Title + body checks shared by "create" and "save a new draft".
+// Title and body checks shared by create and save-draft.
 function readVersionFields(body) {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const text = typeof body.body === 'string' ? body.body.replace(/\r\n/g, '\n').trim() : '';
@@ -795,8 +735,7 @@ router.get('/admin/updates/:id', requireRole(ACCESS.content), loadItem, async (r
     const versions = await queries.run('app-content-versions', [item.content_id]);
     const live = versions.find((v) => v.status === 'published') || null;
     const newest = versions[0];
-    // Is the live version actually on the public site? Stories also need an approved entry
-    // and consent (app-public-content-one), so "published" can still mean "hidden".
+    // A published story can still be hidden (it also needs an approved entry and consent), so check what visitors really see.
     const visible = live ? (await queries.run('app-public-content-one', [item.slug])).length > 0 : false;
     res.render('admin/update-edit', {
       layout: 'layouts/admin', title: newest.title || item.slug,
@@ -805,7 +744,7 @@ router.get('/admin/updates/:id', requireRole(ACCESS.content), loadItem, async (r
   } catch (err) { next(err); }
 });
 
-// Save an edit: a NEW draft version (the live one is untouched until Publish).
+// Save an edit as a new draft; the live version is unchanged until Publish.
 router.post('/admin/updates/:id', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'save changes'), loadItem, async (req, res, next) => {
   try {
     const { item } = req;
@@ -835,7 +774,7 @@ router.post('/admin/updates/:id', requireRole(ACCESS.content), refuseTestTo((req
   }
 });
 
-// Publish a draft: archive the live version, then make this one live, in one transaction.
+// Publish a draft: archive the live version and make this one live, in one transaction.
 router.post('/admin/updates/:id/publish', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'publish'), loadItem, async (req, res, next) => {
   try {
     const { item } = req;
@@ -861,7 +800,7 @@ router.post('/admin/updates/:id/publish', requireRole(ACCESS.content), refuseTes
   }
 });
 
-// Take the live version off the public site (it stays in the history as archived).
+// Take the live version off the public site (kept in history as archived).
 router.post('/admin/updates/:id/unpublish', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'unpublish'), loadItem, async (req, res, next) => {
   try {
     const { item } = req;
@@ -873,10 +812,8 @@ router.post('/admin/updates/:id/unpublish', requireRole(ACCESS.content), refuseT
   }
 });
 
-// ---------- Photos and consent (editor and admin) ----------
-// Lists every consent a field worker recorded. Withdrawing one stamps withdrawn_at (Q12),
-// which removes the people's photos from Q4 and any published story from the public pages
-// (app-public-content). Consent rows are never deleted: the withdrawal itself is the record.
+// Photos and consent (editor and admin)
+// Lists recorded consents. Withdrawing one removes that person's photos and stories from the public site; rows are never deleted.
 router.get('/admin/photos', requireRole(ACCESS.photosConsent), async (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   const view = { layout: 'layouts/admin', title: 'Photos and consent', flash: takeFlash(req) };
@@ -903,7 +840,7 @@ router.post('/admin/photos/:id/withdraw', requireRole(ACCESS.photosConsent), ref
     if (!consent) { setFlash(req, 'error', 'That consent could not be found.'); return res.redirect('/admin/photos'); }
     if (consent.withdrawn_at) { setFlash(req, 'error', 'That consent was already withdrawn. Nothing was changed.'); return res.redirect('/admin/photos'); }
     await queries.withTransaction(async (client) => {
-      // Q12 as written ($1 consent, $2 who, $3 note); rowCount tells us whether it changed a row.
+      // Withdraw consent and write the audit row in one transaction.
       const result = await queries.runOn(client, 'q12', [id, req.user.user_id, note]);
       if (result.rowCount !== 1) return;
       await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'withdraw_consent', 'consent', id, 'Consent withdrawn']);

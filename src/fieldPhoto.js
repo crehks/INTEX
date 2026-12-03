@@ -9,8 +9,7 @@ function photoError(message) {
   return Object.assign(new Error(message), { code: 'PHOTO_INVALID' });
 }
 
-// Photo consent is linked to this specific photo. Keep a story-only or withdrawn
-// consent record intact and never treat it as permission to publish the photo.
+// Photo consent is tied to this photo. A story-only or withdrawn consent is never treated as permission to publish the photo.
 async function attachPhoto(client, entry, existing) {
   const key = photoKey(entry.entry_id);
   const photo = existing.find((row) => row.storage_key === key);
@@ -48,8 +47,7 @@ async function attachPhoto(client, entry, existing) {
   const { rows: [created] } = await queries.runOn(client, 'app-field-photo-insert', [entry.entry_id, key]);
   for (const id of ids) await queries.runOn(client, 'app-field-photo-link', [created.photo_id, id]);
 
-  // Write last while the entry is locked. The private filename is stable even if
-  // the process loses its database connection just after writing it.
+  // Write the file last, while the entry is locked; the private file name is stable even if the connection drops just after.
   await storage.putObject(key, entry.photo, 'image/jpeg');
 }
 

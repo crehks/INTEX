@@ -1,7 +1,4 @@
-// "Is the database simply not reachable?" Used by pages that read data, so that with no
-// database (local testing before it is set up, or an outage) they show a plain note
-// instead of the generic error page. Any OTHER error (a bug, a bad query) still goes to
-// the error handler, so real problems are never hidden.
+// "Is the database simply not reachable?" Pages that read data show a plain note in that case; any other error still reaches the error handler so real bugs aren't hidden.
 const UNREACHABLE = new Set([
   'ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', 'EHOSTUNREACH', 'EAI_AGAIN',
   '28P01', // wrong database password

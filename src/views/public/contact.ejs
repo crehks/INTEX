@@ -1,10 +1,5 @@
-<%#
-  Contact (brief): named contact person(s) and the inquiry form. Fields follow the
-  brief's "Draft database fields: Inquiry form" table. Plain form POST with the CSRF
-  token, honeypot and rate limit (routes/public.js); errors come back next to each field
-  plus a summary at the top. /js/inquiry.js only hides fields that do not apply to the
-  chosen inquiry type; without it every field shows, labelled with who it is for.
-%>
+<%# Contact: named contact people and the inquiry form (plain POST with CSRF token, honeypot and rate limit). Errors show next to each field plus a summary.
+  /js/inquiry.js only hides fields that don't apply to the chosen type; without it every field shows. %>
 <%
   const err = (name) => errors[name];
   const invalid = (name) => (errors[name] ? `aria-invalid="true" aria-describedby="${name}-error"` : '');

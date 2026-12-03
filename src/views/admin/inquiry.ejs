@@ -1,8 +1,4 @@
-<%#
-  One inquiry: the message, who sent it, the CRM account, focus areas, notes and the staff
-  actions. Every action is an ordinary form POST with the session's CSRF token and ends in
-  a redirect back here, so no JavaScript is needed and a reload never repeats an action.
-%>
+<%# One inquiry: the message, sender, CRM account, notes and staff actions. Every action is a normal form POST with the CSRF token that redirects back here, so a reload never repeats it. %>
 <%
   const honiara = { timeZone: 'Pacific/Guadalcanal' };
   const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
