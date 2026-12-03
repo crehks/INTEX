@@ -10,6 +10,6 @@ module.exports = [
   { group: 'Public site', href: '/admin/updates', label: 'Updates and results', minRole: ACCESS.content, built: true },
   { group: 'Public site', href: '/admin/photos', label: 'Photos and consent', minRole: ACCESS.photosConsent, built: true },
   { group: 'Admin only', href: '/admin/export', label: 'CRM export', minRole: ACCESS.crmExport, built: true },
-  { group: 'Admin only', href: '/admin/users', label: 'Staff accounts', minRole: ACCESS.staffAccounts, built: false },
+  { group: 'Admin only', href: '/admin/users', label: 'Staff accounts', minRole: ACCESS.staffAccounts, built: true },
   { group: 'Field', href: '/field', label: 'Field app', minRole: ACCESS.fieldApp, built: true },
 ];

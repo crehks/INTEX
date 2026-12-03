@@ -56,10 +56,16 @@ GRANT SELECT ON country, support_type, giving_range TO srca_web; -- app-countrie
 --   email, password_hash, is_active, mfa_enabled_at - app-login-user (sign-in)
 --   role, is_active        - app-session-user (reloaded on every staff request)
 -- mfa_secret_enc stays unreadable until the TOTP step (Thursday) needs it, and the app
--- still cannot UPDATE app_user at all: passwords are set by scripts/set-dev-passwords.js
--- running as the schema owner, not by the web app.
+-- can now UPDATE only the columns granted below (Staff accounts page); scripts/set-dev-passwords.js
+-- still sets the seed accounts' passwords as the schema owner.
 --   public_title, show_on_contact_page - app-contact-people (named contacts on /contact)
-GRANT SELECT (user_id, display_name, email, password_hash, role, is_active, mfa_enabled_at, public_title, show_on_contact_page) ON app_user TO srca_web;
+GRANT SELECT (user_id, display_name, email, password_hash, role, is_active, mfa_enabled_at, public_title, show_on_contact_page, must_change_password, created_at) ON app_user TO srca_web;
+-- Staff accounts page (app-user-*): admins add people, change role/name, deactivate and reset passwords through the app.
+-- Column-level only, so the app still cannot touch email after creation, mfa_secret_enc, public_title or created_at, and never deletes a user.
+-- [extra, not from class: column-level GRANT, same as the audit_log one below]
+GRANT INSERT (email, display_name, role, password_hash, is_active, show_on_contact_page, must_change_password) ON app_user TO srca_web;
+GRANT UPDATE (display_name, role, is_active, password_hash, must_change_password) ON app_user TO srca_web;
+GRANT USAGE ON SEQUENCE app_user_user_id_seq TO srca_web;  -- app-user-insert
 
 -- Writes
 -- Q6: INSERT ... ON CONFLICT DO UPDATE ... RETURNING needs INSERT, UPDATE, and SELECT
