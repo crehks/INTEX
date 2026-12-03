@@ -68,6 +68,56 @@
     </section>
   </div>
 
+  <section class="inquiry__card" aria-labelledby="ai-title" data-section="ai">
+    <h2 id="ai-title" class="staff-section-title">AI suggestion</h2>
+    <% if (triage) { %>
+      <% const done = Boolean(triage.reviewed_at); %>
+      <p class="table__sub">Suggested by AI on <%= when(triage.suggested_at) %>. It is a suggestion only: check it before you rely on it. Nothing was sent or assigned.</p>
+      <% if (triage.predicted_is_spam) { %><p class="flag flag--late" data-flag="ai-spam">AI thinks this inquiry may be spam.</p><% } %>
+      <dl class="review-card__facts" data-field="ai-prediction">
+        <div><dt>Type</dt><dd><%= triage.predicted_type %></dd></div>
+        <div><dt>Focus area</dt><dd><%= triage.predicted_focus_area %></dd></div>
+        <div><dt>Likely value</dt><dd><%= triage.predicted_value_tier %></dd></div>
+        <div><dt>Suggested owner</dt><dd><%= triage.suggested_owner || 'None' %></dd></div>
+      </dl>
+      <% if (done) { %><p class="table__sub" data-field="ai-reviewed">Reviewed by <%= triage.reviewed_by_name || 'staff' %>, <%= when(triage.reviewed_at) %>.</p><% } %>
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/ai-review" class="stack-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <p class="table__sub">Your decision (start from the AI's answer, change anything that is wrong):</p>
+        <label class="field__label" for="ai-type">Type</label>
+        <select class="field__input field__input--short" id="ai-type" name="type_id">
+          <% const typeNow = done ? triage.final_type_id : triage.predicted_type_id; types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%= t.inquiry_type_id === typeNow ? ' selected' : '' %>><%= t.label %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-focus">Focus area</label>
+        <select class="field__input field__input--short" id="ai-focus" name="focus_area_id">
+          <% const focusNow = done ? triage.final_focus_area_id : triage.predicted_focus_area_id; focusAreas.forEach((f) => { %><option value="<%= f.focus_area_id %>"<%= f.focus_area_id === focusNow ? ' selected' : '' %>><%= f.name %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-tier">Likely value</label>
+        <select class="field__input field__input--short" id="ai-tier" name="value_tier">
+          <% const tierNow = done ? triage.final_value_tier : triage.predicted_value_tier; valueTiers.forEach((v) => { %><option value="<%= v %>"<%= v === tierNow ? ' selected' : '' %>><%= v %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-owner">Owner</label>
+        <select class="field__input field__input--short" id="ai-owner" name="owner_user_id">
+          <% const ownerNow = done ? triage.final_owner_user_id : triage.suggested_owner_user_id; %>
+          <option value="">Unassigned</option>
+          <% owners.forEach((o) => { %><option value="<%= o.user_id %>"<%= o.user_id === ownerNow ? ' selected' : '' %>><%= o.display_name %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-spam"><input type="checkbox" id="ai-spam" name="is_spam"<%= (done ? triage.final_is_spam : triage.predicted_is_spam) ? ' checked' : '' %>> This is spam</label>
+        <button class="button button--quiet" type="submit"><%= done ? 'Update my review' : 'Save my review' %></button>
+      </form>
+    <% } else if (closed) { %>
+      <p class="review-card__none">This inquiry is closed, so there is no AI suggestion.</p>
+    <% } else if (!aiConfigured) { %>
+      <p class="review-card__none" data-field="ai-off">AI unavailable. Triage and reply by hand; nothing else changes.</p>
+    <% } else { %>
+      <p class="table__sub">The AI reads the message text (email addresses and phone numbers removed; never the sender's name or details) and suggests a type, focus area, likely value and a spam check, plus a first reply you can edit. Nothing is sent automatically.</p>
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/ai">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="button" type="submit">Suggest triage and draft reply</button>
+      </form>
+    <% } %>
+  </section>
+
   <section class="inquiry__card" aria-labelledby="reply-title">
     <h2 id="reply-title" class="staff-section-title">Replies</h2>
     <% if (replies.length) { %>
@@ -84,10 +134,11 @@
     <% if (!closed) { %>
       <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/reply" class="stack-form">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <% if (draft) { %><p class="table__sub" data-field="ai-draft-note">This is a first draft written by AI. Read it, edit it, and only then send. Nothing is sent until you press the button.</p><% } %>
         <label class="field__label" for="reply-subject">Subject</label>
         <input class="field__input" id="reply-subject" name="subject" type="text" maxlength="200" required value="<%= defaultSubject %>">
         <label class="field__label" for="reply-body">Reply to <%= inquiry.full_name %></label>
-        <textarea class="field__input" id="reply-body" name="body" rows="5" minlength="5" maxlength="4000" required></textarea>
+        <textarea class="field__input" id="reply-body" name="body" rows="5" minlength="5" maxlength="4000" required><%= defaultBody %></textarea>
         <button class="button" type="submit">Send and log reply</button>
       </form>
     <% } %>

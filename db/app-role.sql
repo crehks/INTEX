@@ -92,6 +92,12 @@ GRANT INSERT ON email_message TO srca_web;                           -- app-repl
 GRANT INSERT ON content_item, content_version TO srca_web;                  -- app-content-item-insert, app-content-version-insert
 GRANT UPDATE (status, published_by, published_at) ON content_version TO srca_web; -- publish / archive / unpublish only; title and body are never rewritten
 
+-- AI triage and draft replies (feature/ai-triage, 2026-12-02). [extra, not from class]: the
+-- column-level UPDATE below lets the app record only a staff member's review of a suggestion.
+GRANT INSERT ON ai_run, ai_triage TO srca_web;                       -- app-ai-run-insert, app-ai-triage-insert (SELECT already granted above)
+GRANT UPDATE (final_type_id, final_focus_area_id, final_value_tier, final_is_spam,
+              final_owner_user_id, reviewed_by, reviewed_at) ON ai_triage TO srca_web; -- app-ai-triage-review; predicted_* can never be changed
+
 -- Identity sequences for the tables the app inserts into with a generated id.
 -- (field_entry ids are client-generated UUIDs, so it needs no sequence.)
 GRANT USAGE ON SEQUENCE contact_contact_id_seq TO srca_web;     -- Q6
@@ -102,5 +108,6 @@ GRANT USAGE ON SEQUENCE crm_note_note_id_seq TO srca_web;       -- app-note-inse
 GRANT USAGE ON SEQUENCE content_item_content_id_seq TO srca_web;       -- app-content-item-insert
 GRANT USAGE ON SEQUENCE content_version_version_id_seq TO srca_web;    -- app-content-version-insert
 GRANT USAGE ON SEQUENCE email_message_email_id_seq TO srca_web; -- app-reply-insert
+GRANT USAGE ON SEQUENCE ai_run_ai_run_id_seq TO srca_web;           -- app-ai-run-insert
 
 -- No DELETE anywhere: no current query deletes a row.

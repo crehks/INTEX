@@ -15,6 +15,8 @@ const { ACCESS } = require('../access');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
 const { sendEmail } = require('../integrations/mail');
 const { toCsv } = require('../csv');
+const config = require('../config');
+const ai = require('../integrations/ai');
 
 const router = express.Router();
 
@@ -402,23 +404,125 @@ const inquiryPath = (inquiry) => `/admin/inquiries/${inquiry.inquiry_id}`;
 router.get('/admin/inquiries/:id', requireRole(ACCESS.inquiries), loadInquiry, async (req, res, next) => {
   try {
     const { inquiry } = req;
-    const [focus, notes, replies, statuses, owners, overdueRows] = await Promise.all([
+    const [focus, notes, replies, statuses, owners, overdueRows, triageRows, draftRows, types, focusAreas] = await Promise.all([
       queries.run('app-inquiry-focus', [inquiry.inquiry_id]),
       queries.run('app-inquiry-notes', [inquiry.account_id]),
       queries.run('app-inquiry-replies', [inquiry.inquiry_id]),
       queries.run('app-crm-statuses'),
       queries.run('app-staff-owners'),
       queries.run('q08'),
+      queries.run('app-ai-triage-get', [inquiry.inquiry_id]),
+      queries.run('app-ai-draft-latest', [inquiry.inquiry_id]),
+      queries.run('app-inquiry-types'),
+      queries.run('app-focus-areas'),
     ]);
     // Same Q8 rule as the list: this inquiry is overdue when Q8 lists it.
     const overdue = overdueRows.some((r) => r.inquiry_id === inquiry.inquiry_id);
+    const draft = draftRows[0] || null;
     res.render('admin/inquiry', {
       layout: 'layouts/admin', title: `Inquiry from ${inquiry.full_name}`,
       inquiry, focus, notes, replies, statuses, owners, overdue, flash: takeFlash(req),
-      defaultSubject: 'Re: your message to Solomon Rise & Care Association',
+      triage: triageRows[0] || null, draft, types, focusAreas,
+      aiConfigured: ai.isConfigured(), valueTiers: ai.VALUE_TIERS,
+      defaultSubject: draft ? draft.subject : 'Re: your message to Solomon Rise & Care Association',
+      defaultBody: draft ? draft.body : '',
     });
   } catch (err) {
     next(err);
+  }
+});
+
+// AI triage and first-draft reply (brief: "AI-assisted features"). A staff member presses the
+// button, so bots on the public form can never make the app spend money; the model is called
+// from the server only, with the message text (contact details removed), never the sender's
+// name, email or phone. The answer is saved as a SUGGESTION (ai_triage) and a DRAFT email;
+// nothing is sent or assigned. Every call is logged in ai_run, and the number of calls in any
+// 24 hours is capped (config.ai.dailyCap), which bounds the bill whatever anyone does.
+router.post('/admin/inquiries/:id/ai', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
+  try {
+    const { inquiry } = req;
+    const id = inquiry.inquiry_id;
+    if (inquiry.closed_at) {
+      setFlash(req, 'error', 'This inquiry is closed, so AI triage is not available for it.');
+    } else if (!ai.isConfigured()) {
+      setFlash(req, 'error', 'AI unavailable: the AI assistant is switched off. Triage and reply by hand; nothing was changed.');
+    } else if ((await queries.run('app-ai-triage-get', [id])).length) {
+      setFlash(req, 'error', 'This inquiry already has an AI suggestion.');
+    } else {
+      const [{ calls }] = await queries.run('app-ai-run-count');
+      if (calls >= config.ai.dailyCap) {
+        await queries.run('app-ai-run-insert', [config.ai.model, ai.PROMPT_VERSION, 'fallback', null, null]);
+        setFlash(req, 'error', `AI unavailable: the daily limit of ${config.ai.dailyCap} AI requests has been reached. Triage and reply by hand; it frees up as the last 24 hours roll over.`);
+      } else {
+        const [types, focusAreas, focus, owners] = await Promise.all([
+          queries.run('app-ai-lookups'), queries.run('app-focus-areas'),
+          queries.run('app-inquiry-focus', [id]), queries.run('app-staff-owners'),
+        ]);
+        const result = await ai.triageInquiry({
+          message: inquiry.message, typeLabel: inquiry.type, focusNames: focus.map((f) => f.name),
+          givingRange: inquiry.giving_range, isOrganization: inquiry.is_organization, types, focusAreas,
+        });
+        const usage = result.usage || {};
+        if (!result.available) {
+          // A call that failed still counts toward the cap and is logged; "off" never reaches here.
+          if (result.called) await queries.run('app-ai-run-insert', [config.ai.model, ai.PROMPT_VERSION, 'failed', usage.inputTokens ?? null, usage.outputTokens ?? null]);
+          setFlash(req, 'error', 'AI unavailable right now. Triage and reply by hand; nothing was changed. You can try again in a minute.');
+        } else {
+          const v = result.value;
+          const [run] = await queries.run('app-ai-run-insert', [result.model, result.promptVersion, 'ok', usage.inputTokens ?? null, usage.outputTokens ?? null]);
+          // Suggested owner = the default owner of the type the AI chose (a plain rule, so no
+          // staff names are sent to the model), and only if that person is still an active editor/admin.
+          const typeRow = types.find((t) => t.inquiry_type_id === v.typeId);
+          const owner = typeRow && owners.some((o) => o.user_id === typeRow.default_owner_user_id) ? typeRow.default_owner_user_id : null;
+          try {
+            await queries.run('app-ai-triage-insert', [id, run.ai_run_id, v.typeId, v.focusAreaId, v.valueTier, v.isSpam, owner]);
+          } catch (err) {
+            if (err.code === '23505') {
+              setFlash(req, 'error', 'This inquiry already has an AI suggestion.');
+              return res.redirect(inquiryPath(inquiry));
+            }
+            throw err;
+          }
+          if (v.draft) await queries.run('app-ai-draft-insert', [id, inquiry.contact_id, v.draft.subject, v.draft.body, run.ai_run_id]);
+          setFlash(req, 'ok', v.isSpam
+            ? 'AI suggests this is spam. Check it before relying on it; no draft reply was made.'
+            : `AI suggestion saved${v.draft ? ' with a draft reply in the reply box' : (v.draftDropped ? ' (its draft reply was discarded because it did not pass the safety checks)' : '')}. Check it before relying on it.`);
+        }
+      }
+    }
+    return res.redirect(inquiryPath(inquiry));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Record the staff member's decision about the AI suggestion. The AI's own answer
+// (predicted_*) is never changed, so Q13 can measure how often staff accept or override it.
+router.post('/admin/inquiries/:id/ai-review', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
+  try {
+    const { inquiry } = req;
+    const [types, focusAreas, owners] = await Promise.all([
+      queries.run('app-inquiry-types'), queries.run('app-focus-areas'), queries.run('app-staff-owners'),
+    ]);
+    const wholeNumber = (v) => (typeof v === 'string' && ID_PATTERN.test(v) ? Number(v) : null);
+    const type = types.find((t) => t.inquiry_type_id === wholeNumber(req.body.type_id));
+    const focusArea = focusAreas.find((f) => f.focus_area_id === wholeNumber(req.body.focus_area_id));
+    const tier = ai.VALUE_TIERS.includes(req.body.value_tier) ? req.body.value_tier : null;
+    const ownerRaw = req.body.owner_user_id;
+    const owner = ownerRaw === '' || ownerRaw === undefined ? null : owners.find((o) => o.user_id === wholeNumber(ownerRaw));
+    if (!type || !focusArea || !tier || (ownerRaw !== '' && ownerRaw !== undefined && !owner)) {
+      setFlash(req, 'error', 'Choose a type, a focus area, a value and (optionally) an owner from the lists.');
+    } else {
+      const rows = await queries.run('app-ai-triage-review', [
+        inquiry.inquiry_id, type.inquiry_type_id, focusArea.focus_area_id, tier,
+        req.body.is_spam === 'on', owner ? owner.user_id : null, req.user.user_id,
+      ]);
+      if (rows.length) setFlash(req, 'ok', 'Your review is saved. It shows how often the AI suggestion needed changing. To assign the owner, use "Set owner" above.');
+      else setFlash(req, 'error', 'This inquiry has no AI suggestion to review.');
+    }
+    return res.redirect(inquiryPath(inquiry));
+  } catch (err) {
+    return next(err);
   }
 });
 
