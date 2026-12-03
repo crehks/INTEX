@@ -11,6 +11,9 @@ const { clearFieldOwner } = require('./session');
 
 const ROLE_RANK = { viewer: 1, editor: 2, admin: 3 };
 
+// The only pages open while a temporary password is still in place.
+const CHANGE_PASSWORD_OK = new Set(['/admin/password', '/admin/logout']);
+
 /** True when the user's role is at least `minRole`. Also used by views to filter the nav. */
 function hasRole(user, minRole) {
   return Boolean(user) && (ROLE_RANK[user.role] || 0) >= ROLE_RANK[minRole];
@@ -65,6 +68,11 @@ async function requireLogin(req, res, next) {
       if (user) {
         req.user = user;
         res.locals.currentUser = user;
+        // Temporary password (new account or admin reset): nothing else opens until they choose their own.
+        if (user.must_change_password && !CHANGE_PASSWORD_OK.has(req.originalUrl.split('?')[0])) {
+          if (req.is('application/json') || req.originalUrl.startsWith('/field/api/')) return res.status(403).json({ status: 'password_change' });
+          return res.redirect('/admin/password');
+        }
         return next();
       }
       // Deactivated (or removed) since sign-in: end the session, then treat as signed out.

@@ -63,6 +63,7 @@
         <p class="staff-bar__view role-tag role-tag--<%= currentUser.role %>"><%= roleLabel[currentUser.role] %> view</p>
         <div class="staff-bar__user">
           <p class="staff-bar__who"><span class="visually-hidden">Signed in as </span><%= currentUser.display_name %></p>
+          <a class="staff-bar__link" href="/admin/password">Change password</a>
           <%# Sign-out is a POST with the CSRF token, never a plain link (see routes/admin.js). %>
           <form method="post" action="/admin/logout">
             <input type="hidden" name="_csrf" value="<%= csrfToken() %>">

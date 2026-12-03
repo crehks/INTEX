@@ -199,3 +199,11 @@ body.admin--signed-out { background: var(--sea-mist); }
 .inline-form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
 .stack-form { display: grid; gap: var(--space-2); margin-top: var(--space-4); max-width: 40rem; }
 .review-card__photo { display: block; max-width: min(100%, 26rem); height: auto; }
+
+/* Staff accounts: the one-time temporary password, and the staff-bar link to change your own password */
+.temp-password { border: 2px solid var(--sea-teal); }
+.temp-password__value { margin-block: var(--space-3); font-size: var(--text-xl); }
+.temp-password__value code { padding: var(--space-2) var(--space-3); background: var(--sea-paper); border-radius: var(--radius-md); letter-spacing: 0.06em; user-select: all; }
+.staff-section-title ~ p, .staff-page section + section { margin-top: var(--space-3); }
+.staff-page section + section { margin-top: var(--space-7); }
+.staff-bar__link { font-size: var(--text-sm); }

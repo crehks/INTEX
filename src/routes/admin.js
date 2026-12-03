@@ -2,7 +2,8 @@
 // Everything under /admin except the sign-in page needs a login; each route then names the lowest role allowed.
 const express = require('express');
 const queries = require('../db');
-const { verifyPassword } = require('../password');
+const { verifyPassword, hashPassword } = require('../password');
+const staffAccounts = require('../staffAccounts');
 const { requireLogin, requireRole, hasRole, safeReturnPath } = require('../middleware/auth');
 const { loginLimiter } = require('../middleware/rateLimit');
 const { isUuid } = require('../fieldEntry');
@@ -612,10 +613,183 @@ router.post('/admin/export', requireRole(ACCESS.crmExport), async (req, res, nex
   }
 });
 
-router.get('/admin/users', requireRole(ACCESS.staffAccounts), placeholder(
-  'Staff accounts',
-  'Add staff, change roles and deactivate accounts. Built in a later pass.',
-));
+// Staff accounts (admin only)
+// Admins add staff, change a name or role, deactivate or reactivate, and set a temporary password. Accounts are never deleted
+// (entries, reviews, notes and the audit log point at them). Every change writes an audit_log row in the same statement.
+// A temporary password is shown once, on the page right after it is made, and only its scrypt hash is stored.
+
+const USER_ID_PATTERN = /^[1-9][0-9]{0,9}$/;
+const userIdOf = (v) => (typeof v === 'string' && USER_ID_PATTERN.test(v) ? Number(v) : null);
+
+// Test accounts have no app_user row, so they can look at the page but not change anything.
+function refuseTestAccounts(back) {
+  return (req, res, next) => {
+    if (!req.user.isTest) return next();
+    setFlash(req, 'error', 'Test accounts can look around but cannot change staff accounts. Sign in with a real admin account to do that.');
+    return res.redirect(typeof back === 'function' ? back(req) : back);
+  };
+}
+
+// The one-time temporary password rides in the server-side session for a single redirect, then is gone after it is shown.
+function takeTempPassword(req) {
+  const shown = req.session.tempPassword || null;
+  delete req.session.tempPassword;
+  return shown;
+}
+
+const usersView = (req, extra) => ({
+  layout: 'layouts/admin', title: 'Staff accounts', roles: staffAccounts.ROLES, roleLabel: staffAccounts.roleLabel,
+  flash: takeFlash(req), tempPassword: takeTempPassword(req), errors: {}, values: { email: '', display_name: '', role: 'viewer' }, ...extra,
+});
+
+router.get('/admin/users', requireRole(ACCESS.staffAccounts), async (req, res, next) => {
+  try {
+    res.render('admin/users', usersView(req, { users: await queries.run('app-user-list') }));
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    res.render('admin/users', usersView(req, { users: [], dbDown: DB_DOWN_MESSAGE }));
+  }
+});
+
+router.post('/admin/users', requireRole(ACCESS.staffAccounts), refuseTestAccounts('/admin/users'), async (req, res, next) => {
+  const { values, errors } = staffAccounts.readNewStaff(req.body);
+  const again = async (status, message) => {
+    const users = await queries.run('app-user-list');
+    return res.status(status).render('admin/users', usersView(req, { users, errors, values, flash: message ? { kind: 'error', message } : null }));
+  };
+  try {
+    if (testAccounts.isTestEmail(values.email)) errors.email = 'That address is reserved for a local test account.';
+    if (Object.keys(errors).length) return await again(422);
+    const tempPassword = staffAccounts.makeTempPassword();
+    const rows = await queries.run('app-user-insert', [values.email, values.display_name, values.role, await hashPassword(tempPassword), req.user.user_id]);
+    req.session.tempPassword = { email: values.email, name: values.display_name, password: tempPassword, why: 'new' };
+    setFlash(req, 'ok', `${values.display_name} can now sign in. Give them the temporary password below; they choose their own at first sign-in.`);
+    return res.redirect(`/admin/users/${rows[0].user_id}`);
+  } catch (err) {
+    // 23505 = unique violation: the email already has an account (the index ignores upper/lower case).
+    if (err.code === '23505') { errors.email = 'Someone already has an account with that email.'; return again(422).catch(next); }
+    if (!isDbDown(err)) return next(err);
+    setFlash(req, 'error', DB_DOWN_MESSAGE);
+    return res.redirect('/admin/users');
+  }
+});
+
+// One person: edit, reset password, deactivate.
+async function loadStaff(req, res, next) {
+  const id = userIdOf(req.params.id);
+  if (id === null) return res.status(404).render('error', { title: 'Not found', message: 'That staff account could not be found.' });
+  try {
+    const [person] = await queries.run('app-user-get', [id]);
+    if (!person) return res.status(404).render('error', { title: 'Not found', message: 'That staff account could not be found.' });
+    res.locals.person = person;
+    return next();
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    setFlash(req, 'error', DB_DOWN_MESSAGE);
+    return res.redirect('/admin/users');
+  }
+}
+
+const personView = (req, res, extra) => ({
+  layout: 'layouts/admin', title: res.locals.person.display_name, person: res.locals.person, roles: staffAccounts.ROLES,
+  roleLabel: staffAccounts.roleLabel, isSelf: res.locals.person.user_id === req.user.user_id,
+  flash: takeFlash(req), tempPassword: takeTempPassword(req), errors: {}, ...extra,
+});
+
+router.get('/admin/users/:id', requireRole(ACCESS.staffAccounts), loadStaff, (req, res) => {
+  res.render('admin/user', personView(req, res, { values: { display_name: res.locals.person.display_name, role: res.locals.person.role } }));
+});
+
+const backToPerson = (req) => `/admin/users/${encodeURIComponent(req.params.id)}`;
+
+router.post('/admin/users/:id', requireRole(ACCESS.staffAccounts), refuseTestAccounts(backToPerson), loadStaff, async (req, res, next) => {
+  const { person } = res.locals;
+  const { values, errors } = staffAccounts.readStaffEdit(req.body);
+  // Changing your own role could lock you out of this page; ask another admin.
+  if (person.user_id === req.user.user_id && values.role !== person.role) errors.role = 'You cannot change your own role. Ask another admin.';
+  if (Object.keys(errors).length) return res.status(422).render('admin/user', personView(req, res, { errors, values }));
+  try {
+    const rows = await queries.run('app-user-update', [person.user_id, values.display_name, values.role, req.user.user_id]);
+    if (!rows.length) {
+      setFlash(req, 'error', 'That change was refused: it would leave the site with no active admin. Make someone else an admin first.');
+    } else {
+      setFlash(req, 'ok', 'Saved. A role change applies on their next click.');
+    }
+    return res.redirect(backToPerson(req));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/admin/users/:id/reset-password', requireRole(ACCESS.staffAccounts), refuseTestAccounts(backToPerson), loadStaff, async (req, res, next) => {
+  const { person } = res.locals;
+  try {
+    const tempPassword = staffAccounts.makeTempPassword();
+    await queries.run('app-user-password-reset', [person.user_id, await hashPassword(tempPassword), req.user.user_id]);
+    req.session.tempPassword = { email: person.email, name: person.display_name, password: tempPassword, why: 'reset' };
+    setFlash(req, 'ok', 'New temporary password made. Their old password no longer works.');
+    return res.redirect(backToPerson(req));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Deactivate and reactivate share one handler; the password and role stay as they were.
+const setActive = (active) => async (req, res, next) => {
+  const { person } = res.locals;
+  if (!active && person.user_id === req.user.user_id) {
+    setFlash(req, 'error', 'You cannot deactivate your own account. Ask another admin.');
+    return res.redirect(backToPerson(req));
+  }
+  try {
+    const rows = await queries.run('app-user-active', [person.user_id, active, req.user.user_id]);
+    if (!rows.length) setFlash(req, 'error', 'That change was refused: it would leave the site with no active admin.');
+    else setFlash(req, 'ok', active ? `${person.display_name} can sign in again.` : `${person.display_name} is deactivated. They cannot sign in, and any open session ends on their next click.`);
+    return res.redirect(backToPerson(req));
+  } catch (err) {
+    return next(err);
+  }
+};
+router.post('/admin/users/:id/deactivate', requireRole(ACCESS.staffAccounts), refuseTestAccounts(backToPerson), loadStaff, setActive(false));
+router.post('/admin/users/:id/reactivate', requireRole(ACCESS.staffAccounts), refuseTestAccounts(backToPerson), loadStaff, setActive(true));
+
+// Change my password (any signed-in role)
+// Also where someone with a temporary password lands until they choose their own (requireLogin sends them here).
+const passwordView = (req, extra) => ({
+  layout: 'layouts/admin', title: 'Change password', forced: Boolean(req.user.must_change_password),
+  minLength: staffAccounts.MIN_PASSWORD, errors: {}, flash: takeFlash(req), ...extra,
+});
+
+router.get('/admin/password', requireRole(ACCESS.dashboard), (req, res) => res.render('admin/password', passwordView(req)));
+
+router.post('/admin/password', requireRole(ACCESS.dashboard), async (req, res, next) => {
+  if (req.user.isTest) {
+    return res.status(403).render('admin/password', passwordView(req, { errors: { current: 'Test accounts use the shared test password and cannot change it.' } }));
+  }
+  const current = typeof req.body.current === 'string' ? req.body.current : '';
+  const next1 = typeof req.body.password === 'string' ? req.body.password : '';
+  const confirm = typeof req.body.confirm === 'string' ? req.body.confirm : '';
+  const errors = {};
+  try {
+    const [row] = await queries.run('app-user-hash', [req.user.user_id]);
+    if (!current || current.length > 1024 || !(await verifyPassword(current, row && row.password_hash))) errors.current = 'That is not your current password.';
+    const problem = staffAccounts.passwordProblem(next1, confirm, current);
+    if (problem) errors.password = problem;
+    if (Object.keys(errors).length) return res.status(422).render('admin/password', passwordView(req, { errors }));
+    await queries.run('app-user-password-self', [req.user.user_id, await hashPassword(next1)]);
+    // A fresh session id once the password changes, so an old session cookie cannot outlive the old password.
+    const keep = { userId: req.session.userId, csrf: req.session.csrf };
+    return req.session.regenerate((regenErr) => {
+      if (regenErr) return next(regenErr);
+      Object.assign(req.session, keep, { mfaPassed: true });
+      setFlash(req, 'ok', 'Your password is changed.');
+      return req.session.save((saveErr) => (saveErr ? next(saveErr) : res.redirect(homeFor(req.user.role))));
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // Updates and results (CMS), editor and admin
 // Each item has numbered versions. Saving always creates a new draft; the public site changes only when a draft is published,
 // which archives the live version in the same transaction so an item never has two live versions.

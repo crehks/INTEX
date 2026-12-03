@@ -1,0 +1,74 @@
+<%# Staff accounts (admin only): everyone who can sign in, plus the add form. Accounts are deactivated, never deleted. %>
+<%
+  const err = (k) => (errors && errors[k]) || '';
+  const bad = (k) => (err(k) ? ' aria-invalid="true"' : '');
+  const noDb = typeof dbDown !== 'undefined' && dbDown;
+  const day = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'short', year: 'numeric' });
+  const activeCount = users.filter((u) => u.is_active).length;
+%>
+<div class="staff-page">
+  <div class="staff-page__head">
+    <h1>Staff accounts</h1>
+    <p class="staff-page__intro">Add people, change their role, give them a new password if they are locked out, or turn their access off. Accounts are deactivated rather than deleted, so their entries and history stay.</p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+  <%- include('../partials/temp-password') %>
+
+  <% if (noDb) { %>
+    <div class="notice" role="status"><p class="notice__title">No data yet</p><p><%= dbDown %></p></div>
+  <% } else { %>
+    <section aria-labelledby="people-title">
+      <h2 id="people-title" class="staff-section-title">Everyone (<%= activeCount %> active, <%= users.length - activeCount %> deactivated)</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Added</th></tr></thead>
+          <tbody>
+            <% users.forEach((u) => { %>
+              <tr data-user="<%= u.email %>" data-active="<%= u.is_active %>">
+                <td><a href="/admin/users/<%= u.user_id %>"><%= u.display_name %></a></td>
+                <td><%= u.email %></td>
+                <td><span class="role-tag role-tag--<%= u.role %>"><%= u.role.charAt(0).toUpperCase() + u.role.slice(1) %></span></td>
+                <td>
+                  <%= u.is_active ? 'Active' : 'Deactivated' %>
+                  <% if (u.is_active && u.must_change_password) { %><br><span class="table__sub">Has not chosen a password yet</span><% } %>
+                </td>
+                <td><%= day(u.created_at) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="add-title">
+      <h2 id="add-title" class="staff-section-title">Add a staff member</h2>
+      <% if (Object.keys(errors).length) { %>
+        <p class="form-message form-message--error" role="alert">Fix the <%= Object.keys(errors).length === 1 ? 'problem' : 'problems' %> marked below. Nobody was added.</p>
+      <% } %>
+      <form method="post" action="/admin/users" class="stack-form" novalidate>
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+
+        <label class="field__label" for="display_name">Name</label>
+        <input class="field__input" id="display_name" name="display_name" type="text" maxlength="120" autocomplete="off" value="<%= values.display_name %>"<%- bad('display_name') %>>
+        <% if (err('display_name')) { %><span class="field__error"><%= err('display_name') %></span><% } %>
+
+        <label class="field__label" for="email">Email (their sign-in)</label>
+        <input class="field__input" id="email" name="email" type="email" maxlength="254" autocomplete="off" value="<%= values.email %>"<%- bad('email') %>>
+        <% if (err('email')) { %><span class="field__error"><%= err('email') %></span><% } %>
+
+        <label class="field__label" for="role">Role</label>
+        <select class="field__input field__input--short" id="role" name="role" aria-describedby="role-help"<%- bad('role') %>>
+          <% roles.forEach((r) => { %><option value="<%= r.code %>"<%= values.role === r.code ? ' selected' : '' %>><%= r.label %></option><% }) %>
+        </select>
+        <span class="table__sub" id="role-help"><% roles.forEach((r) => { %><strong><%= r.label.replace(/ \(.*/, '') %>:</strong> <%= r.blurb %> <% }) %></span>
+        <% if (err('role')) { %><span class="field__error"><%= err('role') %></span><% } %>
+
+        <p class="table__sub">A temporary password is made for them and shown once on the next page. They choose their own when they first sign in.</p>
+        <button class="button" type="submit">Add staff member</button>
+      </form>
+    </section>
+  <% } %>
+</div>
