@@ -7,9 +7,11 @@ const ACCESS = Object.freeze({
   reviewQueue: 'editor',        // view the queue, approve or return (never your own entry: DB CHECK field_entry_ck2)
   inquiries: 'editor',          // view inquiries (personal details), reply, AI triage
   crm: 'editor',                // view, add notes/contacts, assign owner, change status, edit
+  inquiryDelete: 'admin',       // permanently delete an inquiry (hard to undo)
   crmDelete: 'admin',           // delete CRM records (hard to undo)
   crmExport: 'admin',           // CSV export [brief: admins only]
   content: 'editor',            // edit pages, results, business profiles, stories; publish drafts [brief: editor or admin]
+  contentDelete: 'admin',       // permanently delete an ARCHIVED update or result (editors can archive and restore)
   photosConsent: 'editor',      // record consent, withdraw an item from the public site
   universityScoring: 'editor',  // score university project applications against the rubric
   aiDrafts: 'editor',           // review/approve AI reply and donor-update drafts before sending

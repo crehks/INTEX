@@ -15,7 +15,12 @@
   <div class="staff-page__head">
     <h1>Updates and results</h1>
     <p class="staff-page__intro">Stories, pages and business profiles. Saving an edit makes a new draft; nothing changes on the public site until you publish it.</p>
-    <p><a class="button" href="/admin/updates/new">New item</a></p>
+    <p>
+      <a class="button" href="/admin/updates/new">New item</a>
+      <% if (showArchived) { %><a class="button button--quiet" href="/admin/updates">Back to the main list</a>
+      <% } else { %><a class="button button--quiet" href="/admin/updates?view=archived">Archive<%= archivedCount ? ` (${archivedCount})` : '' %></a><% } %>
+    </p>
+    <% if (showArchived) { %><p class="table__sub">Archive: these items are off the public site. Open one to restore it, or (admins) delete it for good.</p><% } %>
   </div>
 
   <% if (flash) { %>
@@ -25,7 +30,7 @@
   <% if (noDb) { %>
     <div class="notice" role="status"><p class="notice__title">No data yet</p><p><%= dbDown %></p></div>
   <% } else if (items.length === 0) { %>
-    <div class="notice" role="note"><p class="notice__title">Nothing here yet</p><p>Create the first item with the New item button.</p></div>
+    <div class="notice" role="note"><p class="notice__title"><%= showArchived ? 'The archive is empty' : 'Nothing here yet' %></p><p><%= showArchived ? 'Archived items show here.' : 'Create the first item with the New item button.' %></p></div>
   <% } else { %>
     <div class="table-wrap">
       <table class="table">

@@ -7,7 +7,7 @@ const queries = require('../db');
 const { requireLogin, requireRole } = require('../middleware/auth');
 const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
 const { ACCESS } = require('../access');
-const { METRICS_BY_TYPE, METRIC_REQUIRED, WHOLE_NUMBER_UNITS, validateEntry } = require('../fieldEntry');
+const { METRICS_BY_TYPE, METRIC_REQUIRED, WHOLE_NUMBER_UNITS, validateEntry, isUuid } = require('../fieldEntry');
 const { attachPhoto, photoError } = require('../fieldPhoto');
 
 const router = express.Router();
@@ -78,6 +78,46 @@ router.get('/field/api/my-entries', async (req, res) => {
   } catch (err) {
     console.error('[field/my-entries]', err);
     res.status(500).json({ status: 'error' });
+  }
+});
+
+// One of the signed-in worker's own entries, shaped like the payload the form saves. The Edit button on an entry the office
+// returned uses it when this phone has no local copy (another phone, or cleared storage). Never cached; only the owner can read it.
+router.get('/field/api/entries/:id', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.user.isTest || !isUuid(req.params.id)) return res.status(404).json({ status: 'not_found' });
+  try {
+    const [entry] = await queries.run('app-field-entry-get', [req.params.id, req.user.user_id]);
+    if (!entry) return res.status(404).json({ status: 'not_found' });
+    const [metrics, consents, photos, types] = await Promise.all([
+      queries.run('app-field-entry-metric-values', [entry.entry_id]),
+      queries.run('app-field-photo-consents', [entry.entry_id]),
+      queries.run('app-field-entry-photos', [entry.entry_id]),
+      queries.run('app-field-entry-types'),
+    ]);
+    const type = types.find((t) => t.entry_type_id === entry.entry_type_id);
+    // People are listed on the form only for a story; a photo's consent rows already on the server stay as they are.
+    const people = type && type.code === 'story'
+      ? consents.filter((c) => c.consent_scope !== 'photo' && !c.withdrawn_at).map((c) => ({
+        person_name: c.person_name, consented: true, photo_consented: c.consent_scope === 'both',
+        is_minor: c.is_minor, guardian_name: c.guardian_name || '',
+      }))
+      : [];
+    return res.json({
+      entry_id: entry.entry_id,
+      review_status: entry.review_status,
+      review_note: entry.review_note,
+      photo_saved: photos.length > 0,
+      payload: {
+        entry_id: entry.entry_id, project_id: entry.project_id, entry_type_id: entry.entry_type_id,
+        entry_date: typeof entry.entry_date === 'string' ? entry.entry_date : new Date(entry.entry_date).toISOString().slice(0, 10),
+        note: entry.note, latitude: Number(entry.latitude), longitude: Number(entry.longitude),
+        metrics: metrics.map((m) => ({ metric_type_id: m.metric_type_id, value: Number(m.value) })), consents: people,
+      },
+    });
+  } catch (err) {
+    console.error('[field/entry]', err);
+    return res.status(500).json({ status: 'error' });
   }
 });
 

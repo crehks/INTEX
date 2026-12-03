@@ -1,0 +1,19 @@
+<%# Confirm page for permanently deleting an archived update or result (admin only). %>
+<div class="staff-page">
+  <p class="staff-page__back"><a href="/admin/updates/<%= item.content_id %>">&larr; Back to the item</a></p>
+  <div class="staff-page__head">
+    <h1>Delete <%= versions[0].title || item.slug %> for good?</h1>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <p>This permanently deletes <code><%= item.slug %></code> and all <%= versions.length %> of its <%= versions.length === 1 ? 'version' : 'versions' %>. It cannot be undone. The deletion is recorded in the audit log.</p>
+  <form method="post" action="/admin/updates/<%= item.content_id %>/delete">
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="confirm" value="yes">
+    <button class="button" type="submit">Yes, delete for good</button>
+    <a class="button button--quiet" href="/admin/updates/<%= item.content_id %>">Cancel</a>
+  </form>
+</div>

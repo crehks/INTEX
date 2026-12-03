@@ -410,6 +410,25 @@
 
     original = await window.srcaFieldQueue.getEntry(editId);
     const user = await window.srcaFieldQueue.getUser();
+    // An entry the office returned for a fix opens even with no local copy, or with a stale one that still says "sent":
+    // the server's copy (it only ever serves your own entries) is what to edit.
+    if (navigator.onLine && (!original || original.status === 'synced')) {
+      try {
+        const res = await fetch(`/field/api/entries/${encodeURIComponent(editId)}`, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000) });
+        if (res.ok) {
+          const server = await res.json();
+          if (server.review_status === 'rejected') {
+            original = {
+              entry_id: server.entry_id, payload: { ...server.payload, photo: null }, status: 'synced', retryable: false, attempts: 0,
+              user_id: user ? user.user_id : null, photo_saved: server.photo_saved === true,
+              review_status: 'rejected', review_note: server.review_note,
+              created_at: new Date().toISOString(), updated_at: new Date().toISOString(), synced_at: new Date().toISOString(),
+              display: original ? original.display : null, last_errors: null,
+            };
+          }
+        }
+      } catch (err) { /* offline or slow: fall back to the copy on this phone */ }
+    }
     const needsLogin = await window.srcaFieldQueue.getMeta('needsLogin');
     if (!original || (original.user_id && (!user || original.user_id !== user.user_id)) ||
         ((original.payload.photo || original.photo_saved) && (!hasPhotoAccess() ||
@@ -448,7 +467,9 @@
     position = { latitude: p.latitude, longitude: p.longitude, accuracy: null };
     $('gps-status').textContent = `Using the location saved with this entry: ${Number(p.latitude).toFixed(5)}, ${Number(p.longitude).toFixed(5)}`;
     $('gps-status').dataset.state = 'ok';
-    if (original.status === 'synced') {
+    if (original.review_status === 'rejected' && original.review_note) {
+      setResult('ok', `The office sent this back. What to fix: ${original.review_note} Saving your change sends the new version for review again.`);
+    } else if (original.status === 'synced') {
       setResult('ok', 'This entry was already sent. Saving a change sends the new version, and it goes back for review.');
     }
     if (original.last_errors) showErrors(original.last_errors);

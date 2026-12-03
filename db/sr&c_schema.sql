@@ -161,6 +161,7 @@ CREATE TABLE content_item (
   project_id int,
   entry_id uuid,
   created_at timestamptz DEFAULT now() NOT NULL,
+  archived_at timestamptz,
   PRIMARY KEY (content_id),
   CONSTRAINT content_item_ck1 CHECK (content_type IN ('page','block','story','business_profile')),
   CONSTRAINT content_item_ck2 CHECK (content_type <> 'story' OR entry_id IS NOT NULL),

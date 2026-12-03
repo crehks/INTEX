@@ -12,7 +12,7 @@
   <% if (counts.inquiries > 0) { %>
     <div class="notice" role="note" data-field="delete-refused">
       <p class="notice__title">This account cannot be deleted</p>
-      <p>It has <%= counts.inquiries %> <%= counts.inquiries === 1 ? 'inquiry' : 'inquiries' %>. Inquiries are never deleted, so the account that holds them stays. To stop working on it, set its status to Closed instead.</p>
+      <p>It has <%= counts.inquiries %> <%= counts.inquiries === 1 ? 'inquiry' : 'inquiries' %>. Delete its inquiries first (an admin can do that from each inquiry page), or set the account status to Closed instead.</p>
     </div>
   <% } else { %>
     <p>This permanently deletes the account, its <%= counts.contacts %> <%= counts.contacts === 1 ? 'contact' : 'contacts' %> and its <%= counts.notes %> <%= counts.notes === 1 ? 'note' : 'notes' %>. It cannot be undone. The deletion is recorded in the audit log.</p>

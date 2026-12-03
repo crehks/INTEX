@@ -94,6 +94,8 @@
         badgeCls: reviewCls[e.review_status],
         badgeText: reviewText[e.review_status],
         detail: e.review_status === 'rejected' && e.review_note ? `What to fix: ${e.review_note}` : null,
+        // A returned entry can always be opened to fix and send again, even from a phone that has no copy of it.
+        editHref: e.review_status === 'rejected' ? `/field/new?id=${encodeURIComponent(e.entry_id)}` : null,
       })));
     } catch (err) {
       note.textContent = 'Could not reach the office. This list shows when you have signal.';

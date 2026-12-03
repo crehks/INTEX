@@ -1,0 +1,19 @@
+<%# Confirm page for deleting an inquiry (admin only). %>
+<div class="staff-page">
+  <p class="staff-page__back"><a href="/admin/inquiries/<%= inquiry.inquiry_id %>">&larr; Back to the inquiry</a></p>
+  <div class="staff-page__head">
+    <h1>Delete this inquiry from <%= inquiry.full_name %>?</h1>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <p>This permanently deletes the inquiry, its message, its AI suggestion, and its <%= counts.replies %> logged <%= counts.replies === 1 ? 'reply' : 'replies' %> and <%= counts.drafts %> <%= counts.drafts === 1 ? 'draft' : 'drafts' %>. The account and its <%= counts.notes %> <%= counts.notes === 1 ? 'note' : 'notes' %> about this inquiry stay. It cannot be undone. The deletion is recorded in the audit log without the sender's details.</p>
+  <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/delete">
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="confirm" value="yes">
+    <button class="button" type="submit">Yes, delete this inquiry</button>
+    <a class="button button--quiet" href="/admin/inquiries/<%= inquiry.inquiry_id %>">Cancel</a>
+  </form>
+</div>

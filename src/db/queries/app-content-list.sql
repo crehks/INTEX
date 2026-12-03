@@ -1,6 +1,6 @@
 -- App query: every content item with its NEWEST version (draft, published or archived) and
 -- the version number that is live, for /admin/updates.
-SELECT ci.content_id, ci.slug, ci.content_type, ci.created_at,
+SELECT ci.content_id, ci.slug, ci.content_type, ci.created_at, ci.archived_at,
        latest.version_no, latest.title, latest.status AS latest_status, latest.created_at AS latest_at,
        pub.version_no AS live_version, pub.published_at
 FROM content_item ci

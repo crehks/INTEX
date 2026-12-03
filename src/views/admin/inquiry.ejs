@@ -12,6 +12,15 @@
       <%= inquiry.type %>, received <time datetime="<%= new Date(inquiry.submitted_at).toISOString() %>"><%= when(inquiry.submitted_at) %></time> (Honiara time).
       <% if (closed) { %><strong>Closed</strong> <%= when(inquiry.closed_at) %><%= inquiry.closed_by_name ? ` by ${inquiry.closed_by_name}` : '' %>.<% } %>
     </p>
+    <div class="inline-form" data-section="inquiry-actions">
+      <% if (!closed) { %>
+        <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/close">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <button class="button button--quiet" type="submit" title="Records the date and who closed it. A closed inquiry is no longer flagged for a late reply.">Close inquiry</button>
+        </form>
+      <% } %>
+      <% if (hasRole(currentUser, 'admin')) { %><a class="button button--quiet" href="/admin/inquiries/<%= inquiry.inquiry_id %>/delete">Delete inquiry</a><% } %>
+    </div>
     <% if (overdue) { %><p class="flag flag--late" data-flag="overdue">No reply after 5 business days. Log a sent reply to clear this flag.</p><% } %>
   </div>
 
@@ -162,14 +171,4 @@
     </form>
   </section>
 
-  <% if (!closed) { %>
-    <section class="inquiry__card" aria-labelledby="close-title">
-      <h2 id="close-title" class="staff-section-title">Close this inquiry</h2>
-      <p>Closing records the date and who closed it. A closed inquiry is no longer flagged for a late reply.</p>
-      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/close">
-        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <button class="button button--quiet" type="submit">Close inquiry</button>
-      </form>
-    </section>
-  <% } %>
 </div>
