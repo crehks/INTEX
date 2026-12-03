@@ -1,0 +1,111 @@
+<%# Lite CRM account list: one row per account with four GET filters. Same filter handling as the Inquiries page (bad values dropped with a note, valid ones bound as query parameters). %>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const when = (d) => new Date(d).toLocaleDateString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric' });
+  const noDb = typeof dbDown !== 'undefined' && dbDown;
+  const filtered = [selected.type, selected.status, selected.owner, selected.pillar].some((v) => v !== null && v !== undefined);
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  const names = { type: 'type', status: 'status', owner: 'owner', pillar: 'focus area' };
+%>
+<div class="staff-page crm">
+  <div class="staff-page__head">
+    <h1>Lite CRM</h1>
+    <p class="staff-page__intro">Partners, donors and everyone who has sent an inquiry, one row per account. Open an account to add notes and contacts, set an owner and a status, or edit its details.</p>
+    <% if (canExport) { %><p><a href="/admin/export">Export the CRM as CSV</a> (admins only)</p><% } %>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <% if (noDb) { %>
+    <div class="notice" role="status">
+      <p class="notice__title">No data yet</p>
+      <p><%= dbDown %></p>
+    </div>
+  <% } else { %>
+    <% if (ignored.length) { %>
+      <p class="form-message form-message--error" role="alert">The <%= ignored.map((k) => names[k]).join(' and ') %> filter was not a valid choice, so it was ignored. Pick from the lists below.</p>
+    <% } %>
+
+    <form class="filters" method="get" action="/admin/crm" aria-label="Filter accounts">
+      <div class="filters__field">
+        <label class="field__label" for="f-status">Status</label>
+        <select class="field__input" id="f-status" name="status">
+          <option value="">Any status</option>
+          <% options.statuses.forEach((o) => { %><option value="<%= o.crm_status_id %>"<%= selected.status === o.crm_status_id ? ' selected' : '' %>><%= o.label %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__field">
+        <label class="field__label" for="f-type">Type</label>
+        <select class="field__input" id="f-type" name="type">
+          <option value="">Any type</option>
+          <% options.types.forEach((o) => { %><option value="<%= o.inquiry_type_id %>"<%= selected.type === o.inquiry_type_id ? ' selected' : '' %>><%= o.label %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__field">
+        <label class="field__label" for="f-owner">Owner</label>
+        <select class="field__input" id="f-owner" name="owner">
+          <option value="">Any owner</option>
+          <% options.owners.forEach((o) => { %><option value="<%= o.user_id %>"<%= selected.owner === o.user_id ? ' selected' : '' %>><%= o.display_name %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__field">
+        <label class="field__label" for="f-pillar">Focus area</label>
+        <select class="field__input" id="f-pillar" name="pillar">
+          <option value="">Any focus area</option>
+          <% options.pillars.forEach((o) => { %><option value="<%= o.focus_area_id %>"<%= selected.pillar === o.focus_area_id ? ' selected' : '' %>><%= o.name %></option><% }) %>
+        </select>
+      </div>
+      <div class="filters__actions">
+        <button class="button" type="submit">Apply filters</button>
+        <% if (filtered) { %><a class="button button--quiet" href="/admin/crm">Clear</a><% } %>
+      </div>
+    </form>
+
+    <p class="inquiries__count" data-metric="crm-rows">
+      <%= accounts.length %> <%= plural(accounts.length, 'account', 'accounts') %><%= filtered ? ' match these filters' : '' %>.
+      <% if (flaggedShown > 0) { %><strong data-metric="crm-flagged-rows"><%= flaggedShown %></strong> with an inquiry that has had no reply after 5 business days.<% } %>
+    </p>
+
+    <% if (accounts.length === 0) { %>
+      <div class="notice" role="note">
+        <p class="notice__title"><%= filtered ? 'No accounts match' : 'No accounts yet' %></p>
+        <p><%= filtered ? 'Try a different combination, or clear the filters.' : 'An account is created when someone sends the inquiry form.' %></p>
+      </div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Account</th>
+              <th scope="col">Primary contact</th>
+              <th scope="col">Type</th>
+              <th scope="col">Status</th>
+              <th scope="col">Owner</th>
+              <th scope="col">Focus areas</th>
+              <th scope="col">Inquiries</th>
+              <th scope="col">Last activity</th>
+              <th scope="col">Reply</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% accounts.forEach((a) => { %>
+              <tr<%= a.overdueCount ? ' class="table__row--late"' : '' %> data-account="<%= a.account_id %>" data-overdue="<%= a.overdueCount > 0 %>">
+                <td><a href="/admin/crm/<%= a.account_id %>"><%= a.name %></a><br><span class="table__sub"><%= a.is_organization ? 'Organization' : 'Individual' %></span></td>
+                <td><%= a.primary_contact || 'No contact' %><% if (a.primary_email) { %><br><span class="table__sub"><%= a.primary_email %></span><% } %></td>
+                <td><%= a.type %></td>
+                <td><%= a.status %></td>
+                <td><%= a.owner || 'Unassigned' %></td>
+                <td><%= a.pillars || 'None chosen' %></td>
+                <td><%= a.inquiry_ids.length %></td>
+                <td><time datetime="<%= new Date(a.last_activity).toISOString() %>"><%= when(a.last_activity) %></time></td>
+                <td><% if (a.overdueCount) { %><span class="flag flag--late">No reply in 5+ business days<%= a.overdueCount > 1 ? ` (${a.overdueCount})` : '' %></span><% } else { %><span class="table__sub">&mdash;</span><% } %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  <% } %>
+</div>

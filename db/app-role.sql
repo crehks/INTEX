@@ -36,8 +36,8 @@ GRANT SELECT ON metric_type TO srca_web;         -- Q1, Q2, Q15
 GRANT SELECT ON entry_type TO srca_web;          -- Q10
 GRANT SELECT ON entry_metric TO srca_web;        -- Q1, Q2, Q15, review queue
 -- Field sync (approved by Cameron 2026-12-01): INSERT the entry's metrics, and DELETE them
--- only to replace them when a newer version of the same entry arrives. The ONLY DELETE
--- the app has anywhere.
+-- only to replace them when a newer version of the same entry arrives. Besides the Lite CRM delete
+-- below, the only DELETE the app has.
 GRANT INSERT, DELETE ON entry_metric TO srca_web;
 GRANT SELECT ON result_baseline TO srca_web;     -- Q1
 GRANT SELECT ON photo, photo_consent TO srca_web;-- Q4
@@ -94,6 +94,11 @@ GRANT UPDATE (crm_status_id, owner_user_id) ON crm_account TO srca_web; -- app-a
 GRANT SELECT, INSERT ON crm_note TO srca_web;                        -- app-note-insert, app-inquiry-notes
 GRANT INSERT ON email_message TO srca_web;                           -- app-reply-insert (SELECT already granted above)
 
+-- Lite CRM tab (feature/lite-crm, 2026-12-03). Edit account details, and delete an account that has no inquiries (admin only in the app).
+-- Adding a contact needs nothing new (contact INSERT and its sequence are granted above); the country edit uses the existing contact UPDATE.
+GRANT UPDATE (name, is_organization, account_type_id) ON crm_account TO srca_web; -- app-crm-account-update (status and owner columns were granted above)
+GRANT DELETE ON contact, crm_account TO srca_web;                    -- app-crm-contacts-delete, app-crm-account-delete (an account's notes go with it: crm_note ON DELETE CASCADE)
+
 -- CMS and consent withdrawal (feature/CMSconsentandprivacy, 2026-12-02).
 GRANT INSERT ON content_item, content_version TO srca_web;                  -- app-content-item-insert, app-content-version-insert
 GRANT UPDATE (status, published_by, published_at) ON content_version TO srca_web; -- publish / archive / unpublish only; title and body are never rewritten
@@ -116,4 +121,4 @@ GRANT USAGE ON SEQUENCE content_version_version_id_seq TO srca_web;    -- app-co
 GRANT USAGE ON SEQUENCE email_message_email_id_seq TO srca_web; -- app-reply-insert
 GRANT USAGE ON SEQUENCE ai_run_ai_run_id_seq TO srca_web;           -- app-ai-run-insert
 
--- No DELETE anywhere: no current query deletes a row.
+-- DELETE is granted only on entry_metric (field sync) and contact + crm_account (Lite CRM delete, which the app refuses when the account has inquiries).

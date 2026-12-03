@@ -1,4 +1,4 @@
-// Staff area: sign-in/out, dashboard, review queue, inquiries, CRM export, content (CMS) and photo consent.
+// Staff area: sign-in/out, dashboard, review queue, inquiries, lite CRM, CRM export, content (CMS) and photo consent.
 // Everything under /admin except the sign-in page needs a login; each route then names the lowest role allowed.
 const express = require('express');
 const queries = require('../db');
@@ -190,11 +190,6 @@ function refuseTestAccount(req, res, next) {
   setFlash(req, 'error', 'Test accounts can look around but cannot approve or return entries. Sign in with a real staff account to do that.');
   return res.redirect('/admin/review');
 }
-
-// Placeholder pages already behind their final role rules.
-const placeholder = (title, intro) => (req, res) => res.render('admin/placeholder', {
-  layout: 'layouts/admin', title, intro,
-});
 
 // Review queue (editor and admin)
 // Only approved entries reach the public site, so this is the gate between a field phone and the home page numbers.
@@ -486,19 +481,56 @@ router.post('/admin/inquiries/:id/ai-review', requireRole(ACCESS.inquiries), ref
   }
 });
 
+// Status, owner and note changes are shared by the inquiry page and the CRM page. Each one changes the row and writes its
+// audit_log row in one transaction, so neither exists without the other. They return the one-time message to show.
+async function changeStatus(req, account, rawStatus) {
+  const statusId = readFilter(rawStatus, SMALLINT_MAX).value;
+  const statuses = await queries.run('app-crm-statuses');
+  const chosen = statuses.find((s) => s.crm_status_id === statusId);
+  if (!chosen) return { kind: 'error', message: 'Choose one of the listed statuses.' };
+  if (chosen.crm_status_id === account.crm_status_id) return { kind: 'ok', message: `Status for ${account.name} is already ${chosen.label}. Nothing was changed.` };
+  await queries.withTransaction(async (client) => {
+    await queries.runOn(client, 'app-account-status-update', [account.account_id, chosen.crm_status_id]);
+    await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'crm_status_change', 'crm_account', String(account.account_id), `Status ${account.status} to ${chosen.label}`]);
+  });
+  return { kind: 'ok', message: `Status for ${account.name} set to ${chosen.label}.` };
+}
+
+async function changeOwner(req, account, raw) {
+  const ownerId = raw === '' ? null : readFilter(raw, INT_MAX).value;
+  const owners = await queries.run('app-staff-owners');
+  const chosen = ownerId === null ? null : owners.find((o) => o.user_id === ownerId);
+  if (raw !== '' && !chosen) return { kind: 'error', message: 'Choose one of the listed staff members, or "Unassigned".' };
+  await queries.withTransaction(async (client) => {
+    await queries.runOn(client, 'app-account-owner-update', [account.account_id, chosen ? chosen.user_id : null]);
+    await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'crm_owner_change', 'crm_account', String(account.account_id),
+      `Owner ${account.owner || 'Unassigned'} to ${chosen ? chosen.display_name : 'Unassigned'}`]);
+  });
+  return { kind: 'ok', message: chosen ? `Owner for ${account.name} set to ${chosen.display_name}.` : `${account.name} is now unassigned.` };
+}
+
+async function addNote(req, account, inquiryId, rawBody) {
+  const body = typeof rawBody === 'string' ? rawBody.trim() : '';
+  if (body.length < 1 || body.length > 2000) return { kind: 'error', message: 'Write a note of 1 to 2000 characters.' };
+  await queries.withTransaction(async (client) => {
+    const { rows: [note] } = await queries.runOn(client, 'app-note-insert', [account.account_id, inquiryId, req.user.user_id, body]);
+    // The note text stays out of the audit log (it can hold personal details); the row says who wrote one and when.
+    await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'crm_note_add', 'crm_account', String(account.account_id), `Note ${note.note_id} added`]);
+  });
+  return { kind: 'ok', message: 'Note added.' };
+}
+
+// The inquiry query names the account `account`; the CRM page's query names it `name`.
+const inquiryAccount = (inquiry) => ({
+  account_id: inquiry.account_id, name: inquiry.account, status: inquiry.status, crm_status_id: inquiry.crm_status_id, owner: inquiry.owner,
+});
+
 // Set the account's CRM status.
 router.post('/admin/inquiries/:id/status', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
-    const { inquiry } = req;
-    const statusId = readFilter(req.body.crm_status_id, SMALLINT_MAX).value;
-    const statuses = await queries.run('app-crm-statuses');
-    const chosen = statuses.find((s) => s.crm_status_id === statusId);
-    if (!chosen) setFlash(req, 'error', 'Choose one of the listed statuses.');
-    else {
-      await queries.run('app-account-status-update', [inquiry.account_id, chosen.crm_status_id]);
-      setFlash(req, 'ok', `Status for ${inquiry.account} set to ${chosen.label}.`);
-    }
-    return res.redirect(inquiryPath(inquiry));
+    const flash = await changeStatus(req, inquiryAccount(req.inquiry), req.body.crm_status_id);
+    setFlash(req, flash.kind, flash.message);
+    return res.redirect(inquiryPath(req.inquiry));
   } catch (err) {
     return next(err);
   }
@@ -507,17 +539,9 @@ router.post('/admin/inquiries/:id/status', requireRole(ACCESS.inquiries), refuse
 // Set or clear the account's owner.
 router.post('/admin/inquiries/:id/owner', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
-    const { inquiry } = req;
-    const raw = req.body.owner_user_id;
-    const ownerId = raw === '' ? null : readFilter(raw, INT_MAX).value;
-    const owners = await queries.run('app-staff-owners');
-    const chosen = ownerId === null ? null : owners.find((o) => o.user_id === ownerId);
-    if (raw !== '' && !chosen) setFlash(req, 'error', 'Choose one of the listed staff members, or "Unassigned".');
-    else {
-      await queries.run('app-account-owner-update', [inquiry.account_id, chosen ? chosen.user_id : null]);
-      setFlash(req, 'ok', chosen ? `Owner for ${inquiry.account} set to ${chosen.display_name}.` : `${inquiry.account} is now unassigned.`);
-    }
-    return res.redirect(inquiryPath(inquiry));
+    const flash = await changeOwner(req, inquiryAccount(req.inquiry), req.body.owner_user_id);
+    setFlash(req, flash.kind, flash.message);
+    return res.redirect(inquiryPath(req.inquiry));
   } catch (err) {
     return next(err);
   }
@@ -526,14 +550,9 @@ router.post('/admin/inquiries/:id/owner', requireRole(ACCESS.inquiries), refuseT
 // Add a staff note to the account.
 router.post('/admin/inquiries/:id/note', requireRole(ACCESS.inquiries), refuseTestInquiryWrite, loadInquiry, async (req, res, next) => {
   try {
-    const { inquiry } = req;
-    const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
-    if (body.length < 1 || body.length > 2000) setFlash(req, 'error', 'Write a note of 1 to 2000 characters.');
-    else {
-      await queries.run('app-note-insert', [inquiry.account_id, inquiry.inquiry_id, req.user.user_id, body]);
-      setFlash(req, 'ok', 'Note added.');
-    }
-    return res.redirect(inquiryPath(inquiry));
+    const flash = await addNote(req, inquiryAccount(req.inquiry), req.inquiry.inquiry_id, req.body.body);
+    setFlash(req, flash.kind, flash.message);
+    return res.redirect(inquiryPath(req.inquiry));
   } catch (err) {
     return next(err);
   }
@@ -1026,9 +1045,251 @@ router.post('/admin/photos/:id/withdraw', requireRole(ACCESS.photosConsent), ref
   }
 });
 
-router.get('/admin/crm', requireRole(ACCESS.crm), placeholder(
-  'Lite CRM',
-  'Partners, donors and everyone who has sent an inquiry: notes, extra contacts, an owner and a status from New to Partner/Donor. Built in a later pass.',
-));
+// Lite CRM (editor and admin): one row per account (partner, donor or anyone who sent an inquiry).
+// Same rules as Inquiries: GET filters that drop bad values, POSTs that are CSRF-checked, refused for test accounts, and redirect afterwards.
+
+router.get('/admin/crm', requireRole(ACCESS.crm), async (req, res, next) => {
+  const filters = {
+    type: readFilter(req.query.type, SMALLINT_MAX),
+    status: readFilter(req.query.status, SMALLINT_MAX),
+    owner: readFilter(req.query.owner, INT_MAX),
+    pillar: readFilter(req.query.pillar, SMALLINT_MAX),
+  };
+  const ignored = Object.entries(filters).filter(([, f]) => f.bad).map(([name]) => name);
+  const view = { layout: 'layouts/admin', title: 'Lite CRM', flash: takeFlash(req), ignored, canExport: hasRole(req.user, ACCESS.crmExport) };
+  try {
+    const [rows, overdueRows, types, statuses, owners, pillars] = await Promise.all([
+      // Filters in order: type, status, owner, pillar (NULL means any).
+      queries.run('app-crm-list', [filters.type.value, filters.status.value, filters.owner.value, filters.pillar.value]),
+      queries.run('q08'), // Q8: inquiries with no staff reply after 5 business days
+      queries.run('app-inquiry-types'),
+      queries.run('app-crm-statuses'),
+      queries.run('app-staff-owners'),
+      queries.run('app-focus-areas'),
+    ]);
+    // An account is flagged when any of its inquiries is in the 5-day overdue list.
+    const overdue = new Set(overdueRows.map((r) => r.inquiry_id));
+    const accounts = rows.map((r) => ({ ...r, overdueCount: r.inquiry_ids.filter((id) => overdue.has(id)).length }));
+    res.render('admin/crm', {
+      ...view,
+      accounts,
+      flaggedShown: accounts.filter((a) => a.overdueCount > 0).length,
+      options: { types, statuses, owners, pillars },
+      selected: { type: filters.type.value, status: filters.status.value, owner: filters.owner.value, pillar: filters.pillar.value },
+    });
+  } catch (err) {
+    if (!isDbDown(err)) return next(err);
+    res.render('admin/crm', {
+      ...view, dbDown: DB_DOWN_MESSAGE, accounts: [], flaggedShown: 0,
+      options: { types: [], statuses: [], owners: [], pillars: [] }, selected: {},
+    });
+  }
+});
+
+// Test accounts can read the CRM but not change it (no app_user row to record the change).
+function refuseTestCrmWrite(req, res, next) {
+  if (!req.user.isTest) return next();
+  setFlash(req, 'error', 'Test accounts can look around but cannot change CRM accounts. Sign in with a real staff account to do that.');
+  return res.redirect(ID_PATTERN.test(req.params.id) ? `/admin/crm/${req.params.id}` : '/admin/crm');
+}
+
+// Load the account named in the address; a bad or unknown id is a 404.
+async function loadAccount(req, res, next) {
+  if (!ID_PATTERN.test(req.params.id) || Number(req.params.id) > INT_MAX) return next('route');
+  try {
+    const [account] = await queries.run('app-crm-account', [Number(req.params.id)]);
+    if (!account) return next('route');
+    req.account = account;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+const accountPath = (account) => `/admin/crm/${account.account_id}`;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+router.get('/admin/crm/:id', requireRole(ACCESS.crm), loadAccount, async (req, res, next) => {
+  try {
+    const { account } = req;
+    const [contacts, inquiries, notes, statuses, owners, overdueRows, types, countries] = await Promise.all([
+      queries.run('app-crm-contacts', [account.account_id]),
+      queries.run('app-crm-inquiries', [account.account_id]),
+      queries.run('app-inquiry-notes', [account.account_id]),
+      queries.run('app-crm-statuses'),
+      queries.run('app-staff-owners'),
+      queries.run('q08'),
+      queries.run('app-inquiry-types'),
+      queries.run('app-countries'),
+    ]);
+    const overdue = new Set(overdueRows.map((r) => r.inquiry_id));
+    res.render('admin/crm-account', {
+      layout: 'layouts/admin', title: account.name,
+      account, contacts, notes, statuses, owners, types, countries, flash: takeFlash(req),
+      inquiries: inquiries.map((i) => ({ ...i, overdue: overdue.has(i.inquiry_id) })),
+      country: contacts[0] ? contacts[0].country_code : 'SB', // the primary contact's country is the account's
+      canDelete: hasRole(req.user, ACCESS.crmDelete),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/crm/:id/status', requireRole(ACCESS.crm), refuseTestCrmWrite, loadAccount, async (req, res, next) => {
+  try {
+    const flash = await changeStatus(req, { ...req.account }, req.body.crm_status_id);
+    setFlash(req, flash.kind, flash.message);
+    return res.redirect(accountPath(req.account));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/admin/crm/:id/owner', requireRole(ACCESS.crm), refuseTestCrmWrite, loadAccount, async (req, res, next) => {
+  try {
+    const flash = await changeOwner(req, { ...req.account }, req.body.owner_user_id);
+    setFlash(req, flash.kind, flash.message);
+    return res.redirect(accountPath(req.account));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/admin/crm/:id/note', requireRole(ACCESS.crm), refuseTestCrmWrite, loadAccount, async (req, res, next) => {
+  try {
+    const flash = await addNote(req, { ...req.account }, null, req.body.body);
+    setFlash(req, flash.kind, flash.message);
+    return res.redirect(accountPath(req.account));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Add another contact to the account. Emails are matched ignoring capital letters, and the database keeps one
+// contact per email, so a repeat (here or on another account) is refused with a plain message.
+router.post('/admin/crm/:id/contact', requireRole(ACCESS.crm), refuseTestCrmWrite, loadAccount, async (req, res, next) => {
+  try {
+    const { account } = req;
+    const name = text(req.body.full_name);
+    const email = text(req.body.email);
+    const phone = text(req.body.phone);
+    const role = text(req.body.job_title);
+    let error = null;
+    if (name.length < 1 || name.length > 120) error = 'Enter the contact\'s name (up to 120 characters).';
+    else if (email.length > 254 || !EMAIL_PATTERN.test(email)) error = 'Enter an email address like name@example.com.';
+    else if (phone.length > 40) error = 'The phone number can be up to 40 characters.';
+    else if (role.length > 100) error = 'The role can be up to 100 characters.';
+    if (!error) {
+      const [existing] = await queries.run('app-contact-by-email', [email]);
+      if (existing && existing.account_id === account.account_id) error = `${email} is already a contact on this account, so it was not added.`;
+      else if (existing) error = `${email} is already a contact on a different CRM account, so it was not added. Each email belongs to one account.`;
+    }
+    if (error) {
+      setFlash(req, 'error', error);
+      return res.redirect(accountPath(account));
+    }
+    try {
+      await queries.withTransaction(async (client) => {
+        const { rows: [contact] } = await queries.runOn(client, 'app-crm-contact-insert', [account.account_id, name, email, phone || null, role || null]);
+        await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'crm_contact_add', 'crm_account', String(account.account_id), `Contact ${contact.contact_id} added`]);
+      });
+      setFlash(req, 'ok', `${name} added as a contact on ${account.name}.`);
+    } catch (err) {
+      // Two people adding the same email at once: the unique index on lower(email) refuses the second.
+      if (err.code !== '23505') throw err;
+      setFlash(req, 'error', `${email} is already a contact, so it was not added.`);
+    }
+    return res.redirect(accountPath(account));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Edit the account's details. Country is kept on the primary contact, so it is saved there.
+router.post('/admin/crm/:id/edit', requireRole(ACCESS.crm), refuseTestCrmWrite, loadAccount, async (req, res, next) => {
+  try {
+    const { account } = req;
+    const name = text(req.body.name);
+    const isOrg = req.body.is_organization === 'yes' ? true : req.body.is_organization === 'no' ? false : null;
+    const typeId = readFilter(req.body.account_type_id, SMALLINT_MAX).value;
+    const country = text(req.body.country_code);
+    const [types, countries, contacts] = await Promise.all([queries.run('app-inquiry-types'), queries.run('app-countries'), queries.run('app-crm-contacts', [account.account_id])]);
+    const type = types.find((t) => t.inquiry_type_id === typeId);
+    let error = null;
+    if (name.length < 1 || name.length > 160) error = 'Enter an account name of 1 to 160 characters.';
+    else if (isOrg === null) error = 'Choose organization or individual.';
+    else if (!type) error = 'Choose one of the listed account types.';
+    else if (!countries.some((c) => c.country_code === country)) error = 'Choose one of the listed countries.';
+    if (error) {
+      setFlash(req, 'error', error);
+      return res.redirect(accountPath(account));
+    }
+    const oldCountry = contacts[0] ? contacts[0].country_code : null;
+    const changed = [];
+    if (name !== account.name) changed.push('name');
+    if (isOrg !== account.is_organization) changed.push('organization');
+    if (type.inquiry_type_id !== account.account_type_id) changed.push('type');
+    if (country !== oldCountry) changed.push('country');
+    if (!changed.length) {
+      setFlash(req, 'ok', 'Nothing was different, so nothing was changed.');
+      return res.redirect(accountPath(account));
+    }
+    await queries.withTransaction(async (client) => {
+      await queries.runOn(client, 'app-crm-account-update', [account.account_id, name, isOrg, type.inquiry_type_id]);
+      if (changed.includes('country')) await queries.runOn(client, 'app-crm-country-update', [account.account_id, country]);
+      await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'crm_account_edit', 'crm_account', String(account.account_id), `Changed ${changed.join(', ')}`]);
+    });
+    setFlash(req, 'ok', `Account details saved (${changed.join(', ')}).`);
+    return res.redirect(accountPath(account));
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// Delete an account (admin only). Two steps: a confirm page, then a CSRF POST. An account with inquiries is never deleted,
+// so no inquiry can be lost; its contacts and notes are removed with it (the confirm page says how many).
+router.get('/admin/crm/:id/delete', requireRole(ACCESS.crmDelete), loadAccount, async (req, res, next) => {
+  try {
+    const [counts] = await queries.run('app-crm-delete-counts', [req.account.account_id]);
+    res.render('admin/crm-delete', { layout: 'layouts/admin', title: `Delete ${req.account.name}`, account: req.account, counts, flash: takeFlash(req) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/admin/crm/:id/delete', requireRole(ACCESS.crmDelete), refuseTestCrmWrite, loadAccount, async (req, res, next) => {
+  try {
+    const { account } = req;
+    if (req.body.confirm !== 'yes') {
+      setFlash(req, 'error', 'Confirm the delete on the confirmation page. Nothing was deleted.');
+      return res.redirect(`${accountPath(account)}/delete`);
+    }
+    let refused = false;
+    try {
+      await queries.withTransaction(async (client) => {
+        // Count again inside the transaction, so an inquiry that arrived since the confirm page still blocks the delete.
+        const { rows: [counts] } = await queries.runOn(client, 'app-crm-delete-counts', [account.account_id]);
+        if (counts.inquiries > 0) { refused = true; return; }
+        await queries.runOn(client, 'app-crm-contacts-delete', [account.account_id]);
+        await queries.runOn(client, 'app-crm-account-delete', [account.account_id]);
+        await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'crm_account_delete', 'crm_account', String(account.account_id),
+          `Deleted account ${account.name} (${counts.contacts} contacts, ${counts.notes} notes)`.slice(0, 500)]);
+      });
+    } catch (err) {
+      // A foreign key still points at one of its rows (for example a logged email): refuse rather than force it.
+      if (err.code !== '23503') throw err;
+      refused = true;
+    }
+    if (refused) {
+      setFlash(req, 'error', `${account.name} was not deleted: it still has inquiries or other records linked to it. Nothing was changed.`);
+      return res.redirect(`${accountPath(account)}/delete`);
+    }
+    setFlash(req, 'ok', `${account.name} was deleted.`);
+    return res.redirect('/admin/crm');
+  } catch (err) {
+    return next(err);
+  }
+});
 
 module.exports = router;

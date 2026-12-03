@@ -6,7 +6,7 @@ module.exports = [
   { group: 'Overview', href: '/admin', label: 'Dashboard', minRole: ACCESS.dashboard, built: true },
   { group: 'Daily work', href: '/admin/review', label: 'Review queue', minRole: ACCESS.reviewQueue, built: true, badge: 'pendingReview' },
   { group: 'Daily work', href: '/admin/inquiries', label: 'Inquiries', minRole: ACCESS.inquiries, built: true, badge: 'overdueInquiries', badgeTone: 'late' },
-  { group: 'Daily work', href: '/admin/crm', label: 'Lite CRM', minRole: ACCESS.crm, built: false },
+  { group: 'Daily work', href: '/admin/crm', label: 'Lite CRM', minRole: ACCESS.crm, built: true },
   { group: 'Public site', href: '/admin/updates', label: 'Updates and results', minRole: ACCESS.content, built: true },
   { group: 'Public site', href: '/admin/photos', label: 'Photos and consent', minRole: ACCESS.photosConsent, built: true },
   { group: 'Admin only', href: '/admin/export', label: 'CRM export', minRole: ACCESS.crmExport, built: true },

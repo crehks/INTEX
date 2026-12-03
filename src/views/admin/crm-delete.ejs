@@ -1,0 +1,26 @@
+<%# Confirm page for deleting a CRM account (admin only). An account with inquiries gets an explanation and no delete button. %>
+<div class="staff-page">
+  <p class="staff-page__back"><a href="/admin/crm/<%= account.account_id %>">&larr; Back to <%= account.name %></a></p>
+  <div class="staff-page__head">
+    <h1>Delete <%= account.name %>?</h1>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <% if (counts.inquiries > 0) { %>
+    <div class="notice" role="note" data-field="delete-refused">
+      <p class="notice__title">This account cannot be deleted</p>
+      <p>It has <%= counts.inquiries %> <%= counts.inquiries === 1 ? 'inquiry' : 'inquiries' %>. Inquiries are never deleted, so the account that holds them stays. To stop working on it, set its status to Closed instead.</p>
+    </div>
+  <% } else { %>
+    <p>This permanently deletes the account, its <%= counts.contacts %> <%= counts.contacts === 1 ? 'contact' : 'contacts' %> and its <%= counts.notes %> <%= counts.notes === 1 ? 'note' : 'notes' %>. It cannot be undone. The deletion is recorded in the audit log.</p>
+    <form method="post" action="/admin/crm/<%= account.account_id %>/delete">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <input type="hidden" name="confirm" value="yes">
+      <button class="button" type="submit">Yes, delete this account</button>
+      <a class="button button--quiet" href="/admin/crm/<%= account.account_id %>">Cancel</a>
+    </form>
+  <% } %>
+</div>

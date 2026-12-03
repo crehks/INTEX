@@ -1,0 +1,158 @@
+<%# One CRM account: details, contacts, inquiries, notes and staff actions. Every action is a normal form POST with the CSRF token that redirects back here. %>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const flagged = inquiries.filter((i) => i.overdue).length;
+  const countryName = (countries.find((c) => c.country_code === country) || {}).name || country;
+%>
+<div class="staff-page crm-account">
+  <p class="staff-page__back"><a href="/admin/crm">&larr; All accounts</a></p>
+  <div class="staff-page__head">
+    <h1><%= account.name %></h1>
+    <p class="staff-page__intro"><%= account.type %>, <%= account.is_organization ? 'organization' : 'individual' %>, in the CRM since <%= when(account.created_at) %> (Honiara time).</p>
+    <% if (flagged) { %><p class="flag flag--late" data-flag="overdue">An inquiry from this account has had no reply after 5 business days. Open it and log a sent reply to clear the flag.</p><% } %>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <div class="inquiry__grid">
+    <section class="inquiry__card" aria-labelledby="acct-title">
+      <h2 id="acct-title" class="staff-section-title">Account</h2>
+      <dl class="review-card__facts">
+        <div><dt>Status</dt><dd data-field="status"><%= account.status %></dd></div>
+        <div><dt>Owner</dt><dd data-field="owner"><%= account.owner || 'Unassigned' %></dd></div>
+        <div><dt>Type</dt><dd><%= account.type %></dd></div>
+        <div><dt>Country</dt><dd data-field="country"><%= countryName %></dd></div>
+      </dl>
+
+      <form method="post" action="/admin/crm/<%= account.account_id %>/status" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label class="field__label" for="crm_status_id">Account status</label>
+        <select class="field__input field__input--short" id="crm_status_id" name="crm_status_id">
+          <% statuses.forEach((s) => { %><option value="<%= s.crm_status_id %>"<%= s.crm_status_id === account.crm_status_id ? ' selected' : '' %>><%= s.label %></option><% }) %>
+        </select>
+        <button class="button button--quiet" type="submit">Set status</button>
+      </form>
+
+      <form method="post" action="/admin/crm/<%= account.account_id %>/owner" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label class="field__label" for="owner_user_id">Owner</label>
+        <select class="field__input field__input--short" id="owner_user_id" name="owner_user_id">
+          <option value="">Unassigned</option>
+          <% owners.forEach((o) => { %><option value="<%= o.user_id %>"<%= o.user_id === account.owner_user_id ? ' selected' : '' %>><%= o.display_name %></option><% }) %>
+        </select>
+        <button class="button button--quiet" type="submit">Set owner</button>
+      </form>
+    </section>
+
+    <section class="inquiry__card" aria-labelledby="edit-title">
+      <h2 id="edit-title" class="staff-section-title">Edit account details</h2>
+      <form method="post" action="/admin/crm/<%= account.account_id %>/edit" class="stack-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label class="field__label" for="edit-name">Name</label>
+        <input class="field__input" id="edit-name" name="name" type="text" maxlength="160" required value="<%= account.name %>">
+        <label class="field__label" for="edit-org">Organization or individual</label>
+        <select class="field__input field__input--short" id="edit-org" name="is_organization">
+          <option value="yes"<%= account.is_organization ? ' selected' : '' %>>Organization</option>
+          <option value="no"<%= account.is_organization ? '' : ' selected' %>>Individual</option>
+        </select>
+        <label class="field__label" for="edit-type">Type</label>
+        <select class="field__input field__input--short" id="edit-type" name="account_type_id">
+          <% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%= t.inquiry_type_id === account.account_type_id ? ' selected' : '' %>><%= t.label %></option><% }) %>
+        </select>
+        <label class="field__label" for="edit-country">Country</label>
+        <select class="field__input field__input--short" id="edit-country" name="country_code">
+          <% countries.forEach((c) => { %><option value="<%= c.country_code %>"<%= c.country_code === country ? ' selected' : '' %>><%= c.name %></option><% }) %>
+        </select>
+        <button class="button button--quiet" type="submit">Save details</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="inquiry__card" aria-labelledby="contacts-title">
+    <h2 id="contacts-title" class="staff-section-title">Contacts</h2>
+    <% if (contacts.length) { %>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Role</th><th scope="col">Country</th></tr></thead>
+          <tbody>
+            <% contacts.forEach((c) => { %>
+              <tr data-contact="<%= c.contact_id %>">
+                <td><%= c.full_name %><%= c.is_primary ? ' (primary)' : '' %></td>
+                <td><a href="mailto:<%= c.email %>"><%= c.email %></a></td>
+                <td><%= c.phone || '' %></td>
+                <td><%= c.job_title || '' %></td>
+                <td><%= c.country %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <p class="review-card__none">No contacts on this account.</p>
+    <% } %>
+    <form method="post" action="/admin/crm/<%= account.account_id %>/contact" class="stack-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <p class="table__sub">Add another contact. Each email address can belong to one contact only.</p>
+      <label class="field__label" for="contact-name">Name</label>
+      <input class="field__input" id="contact-name" name="full_name" type="text" maxlength="120" required>
+      <label class="field__label" for="contact-email">Email</label>
+      <input class="field__input" id="contact-email" name="email" type="email" maxlength="254" required>
+      <label class="field__label" for="contact-phone">Phone (optional)</label>
+      <input class="field__input" id="contact-phone" name="phone" type="text" maxlength="40">
+      <label class="field__label" for="contact-role">Role (optional)</label>
+      <input class="field__input" id="contact-role" name="job_title" type="text" maxlength="100">
+      <button class="button button--quiet" type="submit">Add contact</button>
+    </form>
+  </section>
+
+  <section class="inquiry__card" aria-labelledby="inq-title">
+    <h2 id="inq-title" class="staff-section-title">Inquiries</h2>
+    <% if (inquiries.length) { %>
+      <ul class="inquiry__log" data-metric="account-inquiries">
+        <% inquiries.forEach((i) => { %>
+          <li>
+            <a href="/admin/inquiries/<%= i.inquiry_id %>"><%= i.type %> from <%= i.full_name %></a>
+            <span class="table__sub">, <%= when(i.submitted_at) %><%= i.closed_at ? ', closed' : '' %></span>
+            <% if (i.overdue) { %><span class="flag flag--late">No reply in 5+ business days</span><% } %>
+            <p class="inquiry__message"><%= i.preview %></p>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="review-card__none">No inquiries from this account.</p>
+    <% } %>
+  </section>
+
+  <section class="inquiry__card" aria-labelledby="notes-title">
+    <h2 id="notes-title" class="staff-section-title">Notes</h2>
+    <% if (notes.length) { %>
+      <ul class="inquiry__log">
+        <% notes.forEach((n) => { %>
+          <li>
+            <span class="table__sub"><%= n.author %>, <%= when(n.created_at) %><%= n.inquiry_id ? ` (about inquiry ${n.inquiry_id})` : '' %></span>
+            <p class="inquiry__message"><%= n.body %></p>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="review-card__none">No notes yet.</p>
+    <% } %>
+    <form method="post" action="/admin/crm/<%= account.account_id %>/note" class="stack-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <label class="field__label" for="note-body">Add a note</label>
+      <textarea class="field__input" id="note-body" name="body" rows="3" maxlength="2000" required></textarea>
+      <button class="button button--quiet" type="submit">Add note</button>
+    </form>
+  </section>
+
+  <% if (canDelete) { %>
+    <section class="inquiry__card" aria-labelledby="del-title">
+      <h2 id="del-title" class="staff-section-title">Delete this account</h2>
+      <p>Admins only. An account that has inquiries cannot be deleted.</p>
+      <p><a class="button button--quiet" href="/admin/crm/<%= account.account_id %>/delete">Delete account&hellip;</a></p>
+    </section>
+  <% } %>
+</div>
