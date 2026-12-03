@@ -1,13 +1,6 @@
-// Who may do what: the ONE place role rules live (INTEX/ROLE_ACCESS.md, decided with
-// Cameron 2026-12-01). Each entry names the LOWEST role allowed; higher roles include
-// lower ones (viewer < editor < admin, middleware/auth.js).
-//
-// Every route guard (requireRole(ACCESS.x)), every sidebar item (adminNav.js) and every
-// role check in a view reads from here, so a rule changes in one line and the page,
-// the menu and the dashboard can never disagree.
-//
-// Viewers are field staff: they record field entries (their own only) and see the
-// dashboard, nothing that holds donors' or partners' personal details.
+// Who may do what: the one place role rules live. Each entry names the lowest role allowed (viewer < editor < admin).
+// Route guards, sidebar items and views all read from here, so the page, the menu and the dashboard can't disagree.
+// Viewers are field staff: they record their own entries and see the dashboard, nothing with donors' personal details.
 const ACCESS = Object.freeze({
   dashboard: 'viewer',          // sign in and see the dashboard
   fieldApp: 'viewer',           // record field entries; sync only ever touches your own

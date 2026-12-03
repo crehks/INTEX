@@ -1,19 +1,12 @@
-// Query loader. The SQL lives in .sql files (src/db/queries/), one query per file,
-// instead of being written as strings inside route code. Q1-Q16 came from the IS 402
-// query set (db/srca_queries.sql, retired 2026-12-01), so these files are now the only
-// copy. One reviewable file per query, and the same text can be run in psql to debug.
-//
-// Files load once at startup; a missing or misnamed file fails immediately rather
-// than on the first request that needs it.
+// Query loader. SQL lives in .sql files (src/db/queries/), one query per file, so routes never build SQL strings.
+// Files load once at startup, so a missing file fails immediately instead of on the first request.
 const fs = require('fs');
 const path = require('path');
 const db = require('../integrations/db');
 
 const QUERY_DIR = path.join(__dirname, 'queries');
 
-// Split a file into statements on a semicolon that ends a line. pg's parameterized
-// (extended) protocol accepts only ONE statement per call, and Q11/Q16 hold two.
-// Comment lines are removed first so a ";" inside a comment cannot split a statement.
+// Split a file into statements on a semicolon at the end of a line (pg runs one statement per call). Comment lines are removed first.
 function toStatements(sql) {
   return sql
     .split('\n')
@@ -24,7 +17,7 @@ function toStatements(sql) {
     .filter(Boolean);
 }
 
-// "q01-home-results.sql" -> key "q01"; "app-focus-areas.sql" -> key "app-focus-areas".
+// File name becomes the key: "q01-home-results.sql" -> "q01", "app-focus-areas.sql" -> "app-focus-areas".
 const queries = {};
 for (const file of fs.readdirSync(QUERY_DIR).filter((f) => f.endsWith('.sql'))) {
   const key = file.startsWith('q') ? file.slice(0, 3) : file.replace(/\.sql$/, '');
@@ -51,8 +44,7 @@ async function run(name, params = []) {
   return db.withTransaction(async (client) => {
     let firstRows = null;
     for (const text of statements) {
-      // Each statement gets only the parameters it references, because Postgres
-      // rejects a bind value it cannot place.
+      // Each statement gets only the parameters it references; Postgres rejects an unused bind value.
       const highest = Math.max(0, ...[...text.matchAll(/\$(\d+)/g)].map((m) => Number(m[1])));
       const { rows } = await client.query(text, params.slice(0, highest));
       if (firstRows === null && rows.length) firstRows = rows;

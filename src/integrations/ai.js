@@ -1,14 +1,8 @@
-// AI assistant: inquiry triage and a first draft reply (a "Should"; brief: "AI-assisted
-// features"). Everything here is built so that staff work never depends on it:
-//   - Off by default. It runs only when AI_STUB=false AND a key is set (src/config.js).
-//   - Any problem (off, timeout, bad answer, error) returns { available: false, ... } and the
-//     page shows "AI unavailable". Staff then triage and reply by hand, as before.
-//   - The model's answer is a SUGGESTION. It is parsed as strict JSON and every id is checked
-//     against the real lookup tables, so a confused or manipulated answer cannot write
-//     anything the database would not otherwise hold. Nothing here sends email or assigns work.
-// [extra, not from class: calling a model API with fetch. Class covered calling an external
-//  API from Node (IS 403) and Secrets Manager (IS 404); this uses the same plain-fetch pattern
-//  as the Resend email call, with no new library.]
+// AI assistant: inquiry triage and a first draft reply. Staff work never depends on it:
+// - Off by default; runs only when AI_STUB=false and a key is set.
+// - Any problem (off, timeout, bad answer) returns { available: false } and the page shows "AI unavailable".
+// - The answer is only a suggestion: strict JSON, every id checked against real lookup tables. Nothing here sends email or assigns work.
+// [extra, not from class: calling a model API with fetch. Same plain-fetch pattern as the Resend call, no new library.]
 const config = require('../config');
 
 const UNAVAILABLE = 'AI unavailable';
@@ -23,10 +17,8 @@ function isConfigured() {
   return !config.useAiStub && Boolean(config.ai.apiKey);
 }
 
-// Privacy: the model is told the message and a few non-identifying facts, never the sender's
-// name, email, phone or account. Senders sometimes type contact details into the message, so
-// those patterns are blanked before it leaves the server. A name written in prose cannot be
-// reliably removed; the AI disclosure says so. Beneficiary data never reaches this module.
+// Privacy: the model gets the message and a few non-identifying facts, never name, email, phone or account.
+// Contact details typed into the message are blanked first; a name written in prose can't be reliably removed (the AI disclosure says so).
 function redact(text) {
   return String(text)
     .replace(/[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/g, '[email removed]')
@@ -63,7 +55,7 @@ function buildUserMessage({ message, typeLabel, focusNames, givingRange, isOrgan
   ].join('\n');
 }
 
-// Pull the first {...} object out of the model's text, in case it wrapped it in a code fence.
+// Pull the first {...} object out of the text, in case the model wrapped it in a code fence.
 function extractJson(text) {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
@@ -75,12 +67,8 @@ function extractJson(text) {
   }
 }
 
-/**
- * Check the model's answer against the real lookup rows. Pure function (no network, no
- * database), so it is tested directly. Returns { ok: true, value } or { ok: false, reason }.
- * A draft with a link, or one of the wrong size, is dropped (draft = null) while the triage
- * is kept: a suggestion with no draft is still useful, and a link is the usual injection payload.
- */
+// Check the model's answer against the real lookup rows (no network or database, so it can be tested directly).
+// A draft with a link or the wrong size is dropped but the triage is kept; a link is the usual injection payload.
 function validate(text, { types, focusAreas }) {
   const raw = extractJson(String(text || ''));
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, reason: 'not JSON' };
@@ -125,8 +113,7 @@ function validate(text, { types, focusAreas }) {
 function buildRequest(input) {
   const user = buildUserMessage(input);
   if (config.ai.provider === 'gemini') {
-    // Gemini API generateContent. Thinking tokens count toward maxOutputTokens, so it is set
-    // generously; a truncated answer simply fails validation and becomes "AI unavailable".
+    // Gemini: thinking tokens count toward maxOutputTokens, so it is set generously; a truncated answer fails validation and becomes "AI unavailable".
     return {
       headers: { 'content-type': 'application/json', 'x-goog-api-key': config.ai.apiKey },
       body: {
@@ -144,7 +131,7 @@ function buildRequest(input) {
 
 const asCount = (n) => (Number.isInteger(n) && n >= 0 ? n : null);
 
-/** Pull the answer text, token counts and any "blocked" signal out of a service response. */
+// Pull the answer text, token counts and any "blocked" signal out of a service response.
 function readResponse(body) {
   if (config.ai.provider === 'gemini') {
     const parts = body?.candidates?.[0]?.content?.parts;
@@ -185,7 +172,7 @@ async function triageInquiry(input) {
       signal: AbortSignal.timeout(config.ai.timeoutMs),
     });
   } catch (err) {
-    // Timeout or network failure. Only the error name is logged: never the key or the message.
+    // Timeout or network failure. Log only the error name, never the key or message.
     console.error('[ai] request failed:', err.name);
     return { available: false, message: UNAVAILABLE, reason: err.name === 'TimeoutError' ? 'timeout' : 'network', called: true };
   }

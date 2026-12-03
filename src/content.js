@@ -1,18 +1,6 @@
-// Public-site copy and photo choices that are not in the database yet.
-//
-// Every sentence here comes from the client's own material, so nothing on the public
-// site is invented:
-//   [profile]  "Company Profile" PDF (vision, mission, values, programs, oversight, contact)
-//   [founders] "SRCA Founders Bio" (Corey and Janis Lindley)
-//   [slides]   "Solomon Rise & Care - BYU IS Students" slides (focus areas, partners), as
-//              summarised in INTEX/HANDOFF.md "Client clarifications"
-// Focus-area names/summaries, programs and the headline numbers still come from the
-// database (routes/public.js); this file only adds the longer text and the photos.
-// When the CMS (site management) is built, these blocks move into content_item rows.
-//
-// Photos: client-supplied, resized with GPS/EXIF stripped (INTEX/design/asset-review/
-// prepare-photos.py). Each has an 800 px and 1600 px file; `w`/`h` are the 800 px
-// size so the browser reserves the right space before the image loads.
+// Public-site copy and photo choices not yet in the database. Every sentence comes from the client's own material (company profile, founders bio, student slides).
+// Focus-area names, programs and headline numbers come from the database; this file adds the longer text and photos.
+// Photos are client-supplied, resized with GPS/EXIF stripped; `w`/`h` give the 800 px size so the browser reserves space before loading.
 
 const photo = (name, alt, w, h) => ({
   src: `/img/photos/${name}-800.jpg`,
@@ -47,8 +35,7 @@ const photos = {
   fieldOfficers: photo('field-officers', 'Two SR&C field officers in matching polo shirts', 800, 1067),
 };
 
-// The three focus areas, keyed by focus_area.slug. `figures` names which Q1 headline
-// labels belong to each area, so the expanded panel shows that area's own numbers.
+// The three focus areas, keyed by slug. `figures` names which headline labels belong to each area.
 const focusAreas = {
   education: {
     blurb: 'Children stay in school from nursery to Form 7, with fees, uniforms, books and a mentor.',
@@ -83,8 +70,7 @@ const focusAreas = {
   },
 };
 
-// "See the work" photo groups (team note on Home Design 2: picture groups that lead to
-// more pictures in the same category). Each opens the matching focus area on the page.
+// "See the work" photo groups; each opens the matching focus area.
 const photoGroups = [
   { title: 'Clean water', target: 'clean-water-shelter', cover: photos.tankFamily, more: [photos.bathroom, photos.tankChildren, photos.tankBase] },
   { title: 'Safe homes', target: 'clean-water-shelter', cover: photos.homeRebuild, more: [photos.homeFrame, photos.homeAfter] },
@@ -137,8 +123,7 @@ const organization = {
   },
 };
 
-// Get involved: three paths (brief), each ending at the inquiry form with the type
-// already chosen. `type` is an inquiry_type.code from the database.
+// Get involved paths: each ends at the inquiry form with the type pre-chosen (`type` is an inquiry_type code).
 const paths = [
   {
     key: 'donors',
@@ -167,8 +152,7 @@ const paths = [
   },
 ];
 
-// University project board: open problems for student teams (brief). Shown as proposals
-// until the admin rubric/milestone tools exist; applying goes through the inquiry form.
+// University project board: open problems for student teams, shown as proposals; applying goes through the inquiry form.
 const projectBoard = [
   { title: 'A business plan for the women\'s cafe and shave-ice shop', area: 'Job creation', skills: 'Business, finance, marketing' },
   { title: 'Menstrual health lessons for the HER Project', area: 'Job creation', skills: 'Public health, education' },

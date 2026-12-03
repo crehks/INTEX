@@ -1,8 +1,4 @@
-<%#
-  New content item. A story must point at a Story field entry and a business profile at a
-  business (the schema's CHECKs); both dropdowns are always shown, the server only requires
-  the one that matches the chosen type. Plain form POST, no JavaScript.
-%>
+<%# New content item. A story must point at a Story entry and a business profile at a business; both dropdowns show and the server requires only the one that matches the type. %>
 <%
   const err = (k) => (errors && errors[k]) || '';
   const bad = (k) => (err(k) ? ' aria-invalid="true"' : '');

@@ -1,7 +1,4 @@
-<%#
-  CRM export (admin only). The page explains; the download is a POST with the CSRF token,
-  so another site cannot trigger an export. Each export writes one audit_log row.
-%>
+<%# CRM export (admin only). The download is a POST with the CSRF token so another site can't trigger it; each export writes one audit_log row. %>
 <div class="staff-page">
   <div class="staff-page__head">
     <h1>CRM export</h1>

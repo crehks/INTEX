@@ -1,8 +1,4 @@
-<%#
-  403 inside the admin layout: the person is signed in but their role is too low for
-  this page (middleware/auth.js requireRole). Says which role is needed, which role they
-  have, and who can change it, then offers a way back.
-%>
+<%# 403 inside the admin layout: signed in, but the role is too low. Says which role is needed and offers a way back. %>
 <%
   const roleLabel = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
   const needed = neededRole === 'admin' ? 'the Admin role' : `the ${roleLabel[neededRole]} or Admin role`;

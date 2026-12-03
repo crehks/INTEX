@@ -1,10 +1,6 @@
-// Field entry form: GPS, showing the right metrics for the entry type, consent rows for
-// a story, checking the form, then SAVING TO THE PHONE FIRST (srcaFieldQueue.saveEntry,
-// IndexedDB) and only then trying to send. With no signal the entry simply waits in the
-// queue; nothing typed is ever lost to a failed upload. ?id=<uuid> edits a saved entry.
-// Plain DOM (getElementById, addEventListener, createElement) as in IS 403; the GPS
-// (navigator.geolocation) and crypto.randomUUID() calls were approved by Cameron
-// 2026-12-01 as not from class code.
+// Field entry form: GPS, metrics that follow the entry type, consent rows, browser-side checks, then SAVE TO THE PHONE FIRST (IndexedDB) and only then try to send.
+// With no signal the entry waits in the queue, so nothing typed is lost. ?id=<uuid> edits a saved entry.
+// Plain DOM as in IS 403; navigator.geolocation and crypto.randomUUID() were approved by Cameron as not from class code.
 (function () {
   'use strict';
 
@@ -12,9 +8,7 @@
   const form = document.getElementById('entry-form');
   const $ = (id) => document.getElementById(id);
 
-  // ---------- Entry id: made on the phone, so a re-sent entry is the same entry ----------
-  // A new entry gets a new UUID; editing (?id=...) keeps the entry's UUID, so the server
-  // replaces the older version instead of creating a second entry.
+  // Entry id is made on the phone; editing keeps the UUID so the server replaces the old version instead of creating a second entry.
   const editId = new URLSearchParams(window.location.search).get('id');
   let entryId = editId || crypto.randomUUID();
   let deviceId = null; // this phone's id, from IndexedDB (set in init below)
@@ -25,8 +19,7 @@
   let photoOwnerId = null;
   const photoInput = $('photo');
 
-  // Today's date in the phone's own time zone (toISOString would give UTC, which is
-  // yesterday in Honiara for 11 hours of every day).
+  // Today's date in the phone's time zone (toISOString would give UTC, which is yesterday in Honiara for part of each day).
   function today() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -34,7 +27,7 @@
   $('entry_date').value = today();
   $('entry_date').max = today();
 
-  // ---------- GPS ----------
+  // GPS
   let position = null;
 
   function findLocation() {
@@ -55,7 +48,7 @@
         clearError('gps');
       },
       (err) => {
-        // Plain words for each failure, and what to do about it.
+        // Plain words for each failure and what to do about it.
         const why = err.code === 1
           ? 'Location permission is off. Allow location for this site in the browser settings, then tap "Try GPS again".'
           : err.code === 3
@@ -65,14 +58,13 @@
         status.dataset.state = 'error';
         $('gps-retry').disabled = false;
       },
-      // High accuracy (real GPS, not just cell towers); up to 30 s on a slow phone; a fix
-      // from the last minute is fine for a visit.
+      // High accuracy, up to 30 s on a slow phone; a fix from the last minute is fine.
       { enableHighAccuracy: true, timeout: 30000, maximumAge: 60000 },
     );
   }
   $('gps-retry').addEventListener('click', findLocation);
 
-  // ---------- Metrics and consent follow the entry type ----------
+  // Metrics and consent follow the entry type
   function onTypeChange() {
     const typeId = $('entry_type_id').value;
     const allowed = (rules.metricsByType[typeId] || []).map(String);
@@ -93,7 +85,7 @@
   }
   $('entry_type_id').addEventListener('change', onTypeChange);
 
-  // One consent row: name, agreed checkbox, "under 18" checkbox that reveals the guardian.
+  // One consent row: name, agreed checkbox, and an "under 18" checkbox that reveals the guardian.
   let personCount = 0;
   function addPerson() {
     personCount += 1;
@@ -194,8 +186,7 @@
   window.addEventListener('pageshow', checkPhotoAccess);
   document.addEventListener('visibilitychange', checkPhotoAccess);
 
-  // The canvas writes a fresh JPEG, leaving the source file and its location metadata
-  // off the queue. Limit the dimensions first, then lower JPEG quality and dimensions.
+  // The canvas writes a fresh JPEG without the source file's location metadata. Limit dimensions first, then lower quality.
   async function preparePhoto(file) {
     const picture = await createImageBitmap(file);
     const canvas = document.createElement('canvas');
@@ -250,7 +241,7 @@
     (photoInput.disabled ? $('consent-add') : photoInput).focus();
   });
 
-  // ---------- Build the entry exactly as the server expects it ----------
+  // Build the entry exactly as the server expects it
   function buildEntry() {
     const metrics = [];
     document.querySelectorAll('[data-metric]:not([hidden]) input').forEach((input) => {
@@ -276,7 +267,7 @@
     };
   }
 
-  // ---------- Checks in the browser (the server repeats every one) ----------
+  // Browser checks (the server repeats every one)
   function check(entry) {
     const errors = {};
     if (!entry.project_id) errors.project_id = 'Choose a project.';
@@ -305,7 +296,7 @@
     return errors;
   }
 
-  // ---------- Showing messages ----------
+  // Showing messages
   function clearError(key) {
     const p = $(`${key}-error`);
     if (!p) return;
@@ -320,8 +311,7 @@
     const list = $('error-summary-list');
     list.textContent = '';
     Object.entries(errors).forEach(([key, message]) => {
-      // Server keys for consent rows count people 1, 2, 3 in the order sent; map them
-      // back to the row ids on this page.
+      // Server keys count people 1, 2, 3 in the order sent; map them back to the row ids on this page.
       let pageKey = key;
       const m = key.match(/^consent_(\d+)_(\w+)$/);
       if (m) {
@@ -335,7 +325,7 @@
         const input = document.querySelector(`[aria-describedby~="${p.id}"]`);
         if (input) input.setAttribute('aria-invalid', 'true');
       }
-      // Each summary item links to its field, so a tap jumps straight there.
+      // Each summary item links to its field.
       const li = document.createElement('li');
       const target = p ? document.querySelector(`[aria-describedby~="${p.id}"]`) : null;
       if (target && target.id) {
@@ -359,7 +349,7 @@
     r.hidden = false;
   }
 
-  // ---------- Submit: save on the phone, then try to send ----------
+  // Submit: save on the phone, then try to send
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); // never a normal form POST
     if (preparingPhoto || $('submit').disabled) return;
@@ -372,7 +362,7 @@
     if (Object.keys(errors).length) { showErrors(errors); return; }
     $('error-summary').hidden = true;
 
-    // Strip the page-only helpers; recorded_at is set by saveEntry (newer wins).
+    // Strip page-only helpers; recorded_at is set by saveEntry (newer wins).
     entry.metrics = entry.metrics.map(({ metric_type_id, value }) => ({ metric_type_id, value }));
     entry.consents = entry.consents.map(({ n, ...c }) => c);
     const display = {
@@ -386,7 +376,7 @@
     try {
       await window.srcaFieldQueue.saveEntry(entry, display); // committed to the phone
     } catch (err) {
-      // Storage full or blocked (private browsing): say so plainly; the form is untouched.
+      // Storage full or blocked (private browsing): say so; the form is untouched.
       button.disabled = false;
       button.textContent = 'Save entry';
       setResult('error', 'This phone could not save the entry (storage is full or blocked). Nothing was lost from the form; free some space and tap "Save entry" again.');
@@ -394,24 +384,23 @@
       return;
     }
 
-    // Saved. Now try to send right away; with no signal this returns quickly and the
-    // entry stays "Saved on phone" until the next sync.
+    // Saved. Try to send now; with no signal the entry stays "Saved on phone" until the next sync.
     button.textContent = navigator.onLine ? 'Sending…' : 'Saved';
     if (navigator.onLine) await window.srcaFieldQueue.syncAll();
     const rec = await window.srcaFieldQueue.getEntry(entryId);
 
-    // The server refused the content: stay here so the person can fix it now.
+    // The server refused the content: stay here so the person can fix it.
     if (rec && rec.status === 'failed' && !rec.retryable && rec.last_errors) {
       button.disabled = false;
       button.textContent = 'Save entry';
       showErrors(rec.last_errors);
       return;
     }
-    // Everything else (sent, waiting for signal, retrying) is handled from the list.
+    // Everything else (sent, waiting, retrying) is handled from the list.
     window.location.assign(`/field?saved=${encodeURIComponent(entryId)}`);
   });
 
-  // ---------- Start: new entry, or load a saved one to edit ----------
+  // Start: new entry, or load a saved one to edit
   async function init() {
     await window.srcaFieldQueue.ready;
     photoOwnerId = window.srcaFieldQueue.getPhotoOwnerId();
@@ -455,8 +444,7 @@
     });
     if (String(p.entry_type_id) === String(rules.storyTypeId) && !$('consent-list').children.length) addPerson();
     updatePhoto();
-    // Keep the location recorded with the entry (the visit happened there); "Try GPS
-    // again" replaces it if needed.
+    // Keep the location recorded with the entry; "Try GPS again" replaces it.
     position = { latitude: p.latitude, longitude: p.longitude, accuracy: null };
     $('gps-status').textContent = `Using the location saved with this entry: ${Number(p.latitude).toFixed(5)}, ${Number(p.longitude).toFixed(5)}`;
     $('gps-status').dataset.state = 'ok';

@@ -1,8 +1,5 @@
-// Public site routes. Home is one long scroll (design overhaul 2026-12-01); Get involved
-// and Contact are real pages; the inquiry form saves to the Lite CRM. Other pages from
-// the brief (About, Our work, Businesses, Accountability, Impact map, Privacy) render a
-// titled "Coming soon" page so a typed URL still works; Home covers About, Our work and
-// Accountability as sections.
+// Public site: home (one long scroll), Get involved, Contact (saves inquiries), Updates, Accountability and Privacy.
+// Other pages from the brief render a "coming soon" page so a typed URL still works.
 const crypto = require('crypto');
 const express = require('express');
 const queries = require('../db');
@@ -15,21 +12,17 @@ const { isDbDown, DB_DOWN_MESSAGE } = require('../dbDown');
 const { isUuid } = require('../fieldEntry');
 const { sendPhoto } = require('../fieldPhoto');
 
-// The contact page with no database: named contacts and dropdowns come from it, so the
-// page shows the office details and a note in place of the form (503: try again later).
+// Contact page data when the database is down: show office details and a note instead of the form.
 const EMPTY_LOOKUPS = { types: [], countries: [], areas: [], supports: [], ranges: [], contacts: [] };
 
 const router = express.Router();
 
-// Format for people, not machines: "1,234" and "15 November 2026". Dates arrive as
-// 'YYYY-MM-DD' strings (see integrations/db.js), so they are formatted in UTC to
-// avoid a time-zone shift.
+// Format for people ("1,234", "15 November 2026"). Dates are plain strings, so format in UTC to avoid a time-zone shift.
 const numberFormat = new Intl.NumberFormat('en');
 const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const formatDate = (iso) => (iso ? dateFormat.format(new Date(`${iso}T00:00:00Z`)) : null);
 
-// The gallery and direct image requests use the same publication rules. Check
-// again after reading the private file in case consent changed during storage I/O.
+// Photo requests use the same publication rules as the gallery; check consent again after reading the file in case it changed.
 router.get('/field-photos/:id.jpg', async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -42,8 +35,7 @@ router.get('/field-photos/:id.jpg', async (req, res, next) => {
   }
 });
 
-// Home. Headline results come from Q1 (approved field entries + client baseline),
-// never from typed-in numbers, so the page can only show what the records support.
+// Home. Headline numbers come from approved field entries plus the client baseline, never typed-in values.
 router.get('/', async (req, res) => {
   let results = [];
   let areaRows = [];
@@ -67,15 +59,13 @@ router.get('/', async (req, res) => {
       asOfIso: r.as_of_date,
     }));
   } catch (err) {
-    // A database hiccup should not take the whole Home page down. Show the page
-    // with an honest "unavailable" note and log the cause for staff.
+    // A database problem should not take down the home page: show an "unavailable" note and log the cause.
     console.error('[home] could not load results:', err.message);
     resultsError = true;
     results = [];
   }
 
-  // One focus area = database row (name, summary, programs) + client copy and photos
-  // (src/content.js) + its own headline figures picked out of Q1 by label.
+  // One focus area = database row + client copy and photos (src/content.js) + its headline figures.
   const focusAreas = areaRows.map((a) => {
     const extra = content.focusAreas[a.slug] || { body: [], figures: [], photos: [] };
     const groupPhotos = content.photoGroups.filter((g) => g.target === a.slug).flatMap((g) => [g.cover, ...g.more]);
@@ -93,11 +83,10 @@ router.get('/', async (req, res) => {
     };
   }).filter((a) => a.cover);
 
-  // "See the work" groups say how many photos of their own kind they lead to.
+  // Each photo group shows how many photos it leads to.
   const photoGroups = content.photoGroups.map((g) => ({ ...g, count: g.more.length + 1 }));
 
-  // One page-level "as of" date: the newest date behind any figure shown. ISO
-  // 'YYYY-MM-DD' strings sort correctly as plain text.
+  // One page-level "as of" date: the newest date behind any figure (ISO dates sort as text).
   const newestIso = results.map((r) => r.asOfIso).filter(Boolean).sort().pop();
 
   res.set('Cache-Control', 'no-store');
@@ -115,8 +104,7 @@ router.get('/', async (req, res) => {
   });
 });
 
-// Get involved: the three paths (donors, universities, businesses), each ending at the
-// inquiry form with the type already chosen, plus the university project board.
+// Get involved: three paths, each ending at the inquiry form with the type pre-chosen, plus the university project board.
 router.get('/get-involved', (req, res) => {
   res.render('public/get-involved', {
     title: 'Get involved',
@@ -126,7 +114,7 @@ router.get('/get-involved', (req, res) => {
   });
 });
 
-// ---------- Contact: named contacts + the inquiry form ----------
+// Contact: named contacts and the inquiry form
 
 async function loadInquiryLookups() {
   const [types, countries, areas, supports, ranges, people] = await Promise.all([
@@ -147,8 +135,7 @@ async function loadInquiryLookups() {
   return { types, countries, areas, supports, ranges, contacts };
 }
 
-// Where the visitor came from, kept with the inquiry (brief: "Source page, captured
-// automatically"). Only a path on this site is kept, never another site's address.
+// Remember where the visitor came from. Only a path on this site is kept.
 function sourcePath(req) {
   try {
     const ref = new URL(req.get('referer') || '', `${req.protocol}://${req.get('host')}`);
@@ -170,7 +157,7 @@ const contactView = (lookups, overrides) => ({
 router.get('/contact', async (req, res, next) => {
   try {
     const lookups = await loadInquiryLookups();
-    // ?type=donor (from a Get involved path) pre-fills the inquiry type (brief).
+    // ?type=donor (from a Get involved path) pre-selects the inquiry type.
     const chosen = lookups.types.find((t) => t.code === req.query.type);
     res.render('public/contact', contactView(lookups, {
       values: { inquiry_type_id: chosen ? chosen.inquiry_type_id : '', source_page: sourcePath(req), country_code: '' },
@@ -181,9 +168,8 @@ router.get('/contact', async (req, res, next) => {
   }
 });
 
-// Inquiry form submission. Order matters: the rate limit runs first (cheapest refusal),
-// the CSRF token is already checked app-wide in app.js, then the honeypot drops bot
-// posts. The save is one transaction, so a half-saved inquiry can never exist.
+// Order matters: rate limit first (cheapest refusal), CSRF is checked app-wide, then the honeypot drops bot posts.
+// The save is one transaction, so a half-saved inquiry cannot exist.
 router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, next) => {
   let lookups;
   try {
@@ -198,15 +184,14 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
     return res.status(400).render('public/contact', contactView(lookups, { values, errors }));
   }
 
-  // The sender's IP is stored only as a keyed hash (inquiry.ip_hash), enough to spot
-  // repeated spam from one address without keeping the address itself.
+  // The sender's IP is stored only as a keyed hash: enough to spot repeat spam without keeping the address.
   const ipHash = crypto.createHmac('sha256', config.sessionSecret).update(String(req.ip)).digest('hex');
   const now = new Date();
 
   let inquiryId;
   try {
     inquiryId = await queries.withTransaction(async (client) => {
-      // Repeat submitters match one contact by email (brief).
+      // A repeat submitter matches one contact by email.
       const found = await queries.runOn(client, 'app-contact-by-email', [values.email]);
       let contactId;
       if (found.rows.length) {
@@ -235,12 +220,10 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
     return res.status(503).render('public/contact', contactView(EMPTY_LOOKUPS, { dbDown: 'The database is not connected, so your message was not saved. Please try again later.' }));
   }
 
-  // Who answers this kind of inquiry (inquiry_type.default_owner_user_id).
+  // Who answers this kind of inquiry.
   const [owner] = await queries.run('app-inquiry-owner', [values.inquiry_type_id]).catch(() => []);
 
-  // Auto-reply to the sender and a note to the owner (brief). Stubbed until Resend is
-  // set up (USE_STUBS=true logs instead of sending). A mail failure never loses the
-  // inquiry: it is already saved, and the 5-day flag (Q8) still catches it.
+  // Auto-reply to the sender and a note to the owner. A mail failure never loses the inquiry; it is already saved.
   try {
     await sendEmail({
       to: values.email,
@@ -258,7 +241,7 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
     console.error('[contact] inquiry saved, email not sent:', err.message);
   }
 
-  // Post/redirect/get: a reload of the thank-you page never sends the inquiry twice.
+  // Post/redirect/get: reloading the thank-you page never resubmits.
   req.session.inquiryThanks = { name: values.full_name, owner: owner ? owner.display_name : null, type: owner ? owner.type_label : null };
   return res.redirect(303, '/contact/thanks');
 });
@@ -270,11 +253,8 @@ router.get('/contact/thanks', (req, res) => {
   return res.render('public/thanks', { title: 'Message sent', thanks, paths: content.paths });
 });
 
-// ---------- Updates (published stories, pages and business profiles) ----------
-// Reads app-public-content, not Q5 directly: Q5 lists every published version, including a
-// story whose people have since withdrawn consent. This query applies the consent rules, so
-// withdrawing consent removes the story from /updates and /updates/:slug at once. Drafts and
-// archived versions are never selected. Text is shown escaped (views/public/update.ejs).
+// Updates (published stories, pages, business profiles)
+// Reads the consent-aware query, so withdrawing consent removes a story at once. Drafts and archived versions are never shown, and text is escaped.
 const TYPE_WORDS = { story: 'Story', page: 'Page', business_profile: 'Business' };
 
 router.get('/updates', async (req, res, next) => {
@@ -288,8 +268,7 @@ router.get('/updates', async (req, res, next) => {
 });
 
 router.get('/updates/:slug', async (req, res, next) => {
-  // A slug is lowercase letters, numbers and hyphens (the admin form enforces it), so
-  // anything else cannot exist and skips the database.
+  // A slug is lowercase letters, numbers and hyphens, so anything else cannot exist and skips the database.
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(req.params.slug) || req.params.slug.length > 120) return next();
   try {
     const [item] = await queries.run('app-public-content-one', [req.params.slug]);
@@ -301,23 +280,20 @@ router.get('/updates/:slug', async (req, res, next) => {
   }
 });
 
-// ---------- Where the money goes ----------
-// The same content as the Home section (org.oversight in src/content.js). No dollar
-// amounts: SR&C has not given us real figures, and the sample rows in the database must
-// never be shown as if they were. No donation or payment of any kind happens here.
+// Where the money goes
+// No dollar amounts: SR&C has given no real figures, and sample rows must never be shown as real. No payments happen here.
 router.get('/accountability', (req, res) => {
   res.render('public/accountability', { title: 'Where the money goes' });
 });
 
 router.get('/privacy', (req, res) => res.render('public/privacy', { title: 'Privacy' }));
 
-// Placeholder pages. Each comment names the build step that owns the real page
-// (see PROTOTYPE_HANDOFF.md section 7a and the Trello board).
+// Placeholder pages for features built later.
 const placeholders = [
   { path: '/about', title: 'About SR&C', intro: 'Who we are, our leadership, legal status and partners. For now, see the About section on the home page.' },
   { path: '/our-work', title: 'Our work', intro: 'Education, clean water and shelter, and job creation. For now, see Our work on the home page.' },
   { path: '/businesses', title: 'SR&C businesses', intro: 'The businesses SR&C runs to create local jobs: a cafe and shave-ice shop, and farming and gardens.' },
-  // After the Musts are stable: Leaflet + OpenStreetMap from Q3, village-level points only. Should.
+  // Later: village-level map (Leaflet + OpenStreetMap).
   { path: '/impact-map', title: 'Impact map', intro: 'Where SR&C works, shown at village level.' },
 ];
 

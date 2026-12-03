@@ -1,8 +1,4 @@
-<%#
-  Layout for the public and admin site (express-ejs-layouts wraps every view in it unless
-  a route picks layouts/field). Pages set `title`; the description is shared until pages
-  get their own copy.
-%>
+<%# Layout for the public site (express-ejs-layouts wraps every view in it unless a route picks layouts/field). Pages set `title`. %>
 <%
   const pageTitle = title ? `${title} | Solomon Rise & Care` : 'Solomon Rise & Care Association';
   const pageDescription = 'Solomon Rise & Care Association (SR&C) uplifts families in the Solomon Islands through education, clean water and shelter, and job creation.';

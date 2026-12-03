@@ -1,13 +1,4 @@
-<%#
-  Staff dashboard: the IS 403 "meaningful metric for logged-in users". Live counts from
-  the database on every load (routes/admin.js).
-
-  Design overhaul 2026-12-01 (team notes, Admin Design 1): the highest priorities as a
-  list of notifications, each with what it means and the one action to take. Work that
-  is waiting comes first; finished work this month comes last. Rows for tools that do
-  not exist yet say so instead of linking to a dead page. data-metric lets the smoke
-  test read each value back and compare it with a direct SQL count.
-%>
+<%# Staff dashboard: live counts from the database (the IS 403 metric for logged-in users). Waiting work first, finished work last; tools not built yet say so instead of linking to a dead page. data-metric lets the smoke test compare each value with SQL. %>
 <%
   const honiara = { timeZone: 'Pacific/Guadalcanal' };
   const countedTime = countedAt.toLocaleTimeString('en-GB', { ...honiara, hour: '2-digit', minute: '2-digit' });

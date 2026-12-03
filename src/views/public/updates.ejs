@@ -1,8 +1,4 @@
-<%#
-  Public list of published updates (stories, pages, business profiles). The list comes from
-  app-public-content, which already hides drafts, archived versions and stories without
-  valid consent. Titles are printed with the escaping tag, never as HTML.
-%>
+<%# Public list of published updates. The list comes from the consent-aware query, which already hides drafts, archived versions and stories without valid consent. %>
 <%
   const date = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'long', year: 'numeric' });
 %>

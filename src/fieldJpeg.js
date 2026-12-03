@@ -1,8 +1,7 @@
 const MAX_PHOTO_BYTES = 150000;
 const JPEG_ERROR = 'Choose a valid JPEG photo.';
 
-// Check the JPEG structure and discard metadata that can carry GPS, names, or a
-// second, unreviewed thumbnail. A plain JFIF header has no thumbnail or private data.
+// Check the JPEG structure and drop metadata that can carry GPS, names or a hidden thumbnail.
 function cleanJpeg(bytes) {
   if (bytes.length < 4 || bytes.length > MAX_PHOTO_BYTES || bytes.readUInt16BE(0) !== 0xffd8) return null;
   const image = [];
