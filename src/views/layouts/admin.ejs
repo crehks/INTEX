@@ -1,14 +1,4 @@
-<%#
-  Layout for staff pages (sign-in, dashboard, admin tools). Same tokens, fonts and base
-  styles as the public site (site.css) so it reads as one organization, plus admin.css.
-
-  Design overhaul 2026-12-01 (team notes):
-  - A light sidebar instead of a top bar (the admin has too many tools for a top bar),
-    grouped by kind of work, with a count beside tools that have work waiting.
-  - A label at the top right says which view you are in (Admin / Editor / Viewer).
-  - Few or no photos. On a phone the sidebar becomes a scrolling strip under the header.
-  No JavaScript. Signed out (the sign-in page) shows only the sign-in screen.
-%>
+<%# Layout for staff pages: same tokens and fonts as the public site plus admin.css. A light sidebar grouped by kind of work with counts of waiting items, a label for the current role, and no JavaScript. %>
 <%
   const pageTitle = title ? `${title} | SR&C staff` : 'SR&C staff';
   const shown = currentUser ? adminNav.filter((item) => hasRole(currentUser, item.minRole)) : [];
@@ -73,6 +63,7 @@
         <p class="staff-bar__view role-tag role-tag--<%= currentUser.role %>"><%= roleLabel[currentUser.role] %> view</p>
         <div class="staff-bar__user">
           <p class="staff-bar__who"><span class="visually-hidden">Signed in as </span><%= currentUser.display_name %></p>
+          <a class="staff-bar__link" href="/admin/password">Change password</a>
           <%# Sign-out is a POST with the CSRF token, never a plain link (see routes/admin.js). %>
           <form method="post" action="/admin/logout">
             <input type="hidden" name="_csrf" value="<%= csrfToken() %>">

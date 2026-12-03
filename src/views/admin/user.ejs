@@ -1,0 +1,74 @@
+<%# One staff account (admin only): name and role, temporary password, deactivate or reactivate. %>
+<%
+  const err = (k) => (errors && errors[k]) || '';
+  const bad = (k) => (err(k) ? ' aria-invalid="true"' : '');
+  const day = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'short', year: 'numeric' });
+  const p = person;
+%>
+<div class="staff-page">
+  <p class="staff-page__back"><a href="/admin/users">&larr; All staff accounts</a></p>
+  <div class="staff-page__head">
+    <h1><%= p.display_name %></h1>
+    <p class="staff-page__intro"><%= p.email %> &middot; <%= roleLabel(p.role) %> &middot; <%= p.is_active ? 'Active' : 'Deactivated' %> &middot; added <%= day(p.created_at) %><% if (isSelf) { %> &middot; this is you<% } %></p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+  <%- include('../partials/temp-password') %>
+  <% if (p.is_active && p.must_change_password && !tempPassword) { %>
+    <div class="notice" role="note"><p class="notice__title">Has not chosen a password yet</p><p>They are still on a temporary password. If it was lost, use Reset password below to make a new one.</p></div>
+  <% } %>
+
+  <section aria-labelledby="edit-title">
+    <h2 id="edit-title" class="staff-section-title">Name and role</h2>
+    <% if (Object.keys(errors).length) { %>
+      <p class="form-message form-message--error" role="alert">Fix the problem marked below. Nothing was saved.</p>
+    <% } %>
+    <form method="post" action="/admin/users/<%= p.user_id %>" class="stack-form" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <label class="field__label" for="display_name">Name</label>
+      <input class="field__input" id="display_name" name="display_name" type="text" maxlength="120" autocomplete="off" value="<%= values.display_name %>"<%- bad('display_name') %>>
+      <% if (err('display_name')) { %><span class="field__error"><%= err('display_name') %></span><% } %>
+
+      <label class="field__label" for="role">Role</label>
+      <select class="field__input field__input--short" id="role" name="role" aria-describedby="role-help"<%- bad('role') %><%= isSelf ? ' disabled' : '' %>>
+        <% roles.forEach((r) => { %><option value="<%= r.code %>"<%= values.role === r.code ? ' selected' : '' %>><%= r.label %></option><% }) %>
+      </select>
+      <% if (isSelf) { %><input type="hidden" name="role" value="<%= p.role %>"><% } %>
+      <span class="table__sub" id="role-help"><%= isSelf ? 'You cannot change your own role. Ask another admin.' : 'A role change applies on their next click.' %></span>
+      <% if (err('role')) { %><span class="field__error"><%= err('role') %></span><% } %>
+      <button class="button" type="submit">Save</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="pw-title">
+    <h2 id="pw-title" class="staff-section-title">Password</h2>
+    <p>Locked out or forgot it? This makes a new temporary password, shown once. Their old password stops working straight away, and they choose a new one at their next sign-in.</p>
+    <form method="post" action="/admin/users/<%= p.user_id %>/reset-password">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <button class="button" type="submit">Reset password</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="access-title">
+    <h2 id="access-title" class="staff-section-title">Access</h2>
+    <% if (p.is_active) { %>
+      <p>Deactivating stops them signing in and ends any session they have open on their next click. Their entries, notes and history stay. You can turn access back on at any time.</p>
+      <% if (isSelf) { %>
+        <p class="table__sub">You cannot deactivate your own account. Ask another admin.</p>
+      <% } else { %>
+        <form method="post" action="/admin/users/<%= p.user_id %>/deactivate">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <button class="button" type="submit">Deactivate account</button>
+        </form>
+      <% } %>
+    <% } else { %>
+      <p>This account is deactivated and cannot sign in. Reactivating restores their access with the password they had before (use Reset password above if they do not remember it).</p>
+      <form method="post" action="/admin/users/<%= p.user_id %>/reactivate">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="button" type="submit">Reactivate account</button>
+      </form>
+    <% } %>
+  </section>
+</div>

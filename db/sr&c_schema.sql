@@ -82,6 +82,7 @@ CREATE TABLE app_user (
   is_active boolean NOT NULL,
   public_title varchar(100),
   show_on_contact_page boolean NOT NULL,
+  must_change_password boolean DEFAULT false NOT NULL,  -- true after an admin sets a temporary password
   created_at timestamptz DEFAULT now() NOT NULL,
   PRIMARY KEY (user_id),
   CONSTRAINT app_user_ck1 CHECK (role IN ('admin','editor','viewer'))

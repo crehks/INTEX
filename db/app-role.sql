@@ -36,11 +36,12 @@ GRANT SELECT ON metric_type TO srca_web;         -- Q1, Q2, Q15
 GRANT SELECT ON entry_type TO srca_web;          -- Q10
 GRANT SELECT ON entry_metric TO srca_web;        -- Q1, Q2, Q15, review queue
 -- Field sync (approved by Cameron 2026-12-01): INSERT the entry's metrics, and DELETE them
--- only to replace them when a newer version of the same entry arrives. The ONLY DELETE
--- the app has anywhere.
+-- only to replace them when a newer version of the same entry arrives. Besides the Lite CRM delete
+-- below, the only DELETE the app has.
 GRANT INSERT, DELETE ON entry_metric TO srca_web;
 GRANT SELECT ON result_baseline TO srca_web;     -- Q1
 GRANT SELECT ON photo, photo_consent TO srca_web;-- Q4
+GRANT INSERT ON photo, photo_consent TO srca_web;-- Field photo sync
 GRANT SELECT ON content_item, content_version TO srca_web; -- Q5
 GRANT SELECT ON inquiry, inquiry_type, inquiry_focus_area TO srca_web; -- Q7, Q8
 GRANT SELECT ON crm_account, crm_status TO srca_web;       -- Q7, Q16
@@ -55,10 +56,16 @@ GRANT SELECT ON country, support_type, giving_range TO srca_web; -- app-countrie
 --   email, password_hash, is_active, mfa_enabled_at - app-login-user (sign-in)
 --   role, is_active        - app-session-user (reloaded on every staff request)
 -- mfa_secret_enc stays unreadable until the TOTP step (Thursday) needs it, and the app
--- still cannot UPDATE app_user at all: passwords are set by scripts/set-dev-passwords.js
--- running as the schema owner, not by the web app.
+-- can now UPDATE only the columns granted below (Staff accounts page); scripts/set-dev-passwords.js
+-- still sets the seed accounts' passwords as the schema owner.
 --   public_title, show_on_contact_page - app-contact-people (named contacts on /contact)
-GRANT SELECT (user_id, display_name, email, password_hash, role, is_active, mfa_enabled_at, public_title, show_on_contact_page) ON app_user TO srca_web;
+GRANT SELECT (user_id, display_name, email, password_hash, role, is_active, mfa_enabled_at, public_title, show_on_contact_page, must_change_password, created_at) ON app_user TO srca_web;
+-- Staff accounts page (app-user-*): admins add people, change role/name, deactivate and reset passwords through the app.
+-- Column-level only, so the app still cannot touch email after creation, mfa_secret_enc, public_title or created_at, and never deletes a user.
+-- [extra, not from class: column-level GRANT, same as the audit_log one below]
+GRANT INSERT (email, display_name, role, password_hash, is_active, show_on_contact_page, must_change_password) ON app_user TO srca_web;
+GRANT UPDATE (display_name, role, is_active, password_hash, must_change_password) ON app_user TO srca_web;
+GRANT USAGE ON SEQUENCE app_user_user_id_seq TO srca_web;  -- app-user-insert
 
 -- Writes
 -- Q6: INSERT ... ON CONFLICT DO UPDATE ... RETURNING needs INSERT, UPDATE, and SELECT
@@ -76,6 +83,31 @@ GRANT INSERT ON consent TO srca_web;
 GRANT INSERT ON crm_account, inquiry, inquiry_focus_area, inquiry_support_type TO srca_web;
 -- Q11, Q16: append-only audit trail. INSERT only: no SELECT, UPDATE or DELETE.
 GRANT INSERT ON audit_log TO srca_web;
+-- Review page label "edited after earlier review" (app-review-prior.sql): read only which
+-- entry was approved/returned and when. NOT detail, actor or ip_hash. [extra, not from class: column-level GRANT]
+GRANT SELECT (entity_table, entity_id, action, occurred_at) ON audit_log TO srca_web;
+
+-- Inquiry dashboard (feature/dashboardandCSV, 2026-12-02). Column-level UPDATEs, so the app
+-- can change only these fields and never rewrite an inquiry's message or an account's name.
+GRANT UPDATE (closed_at, closed_by) ON inquiry TO srca_web;          -- app-inquiry-close
+GRANT UPDATE (crm_status_id, owner_user_id) ON crm_account TO srca_web; -- app-account-status-update, app-account-owner-update
+GRANT SELECT, INSERT ON crm_note TO srca_web;                        -- app-note-insert, app-inquiry-notes
+GRANT INSERT ON email_message TO srca_web;                           -- app-reply-insert (SELECT already granted above)
+
+-- Lite CRM tab (feature/lite-crm, 2026-12-03). Edit account details, and delete an account that has no inquiries (admin only in the app).
+-- Adding a contact needs nothing new (contact INSERT and its sequence are granted above); the country edit uses the existing contact UPDATE.
+GRANT UPDATE (name, is_organization, account_type_id) ON crm_account TO srca_web; -- app-crm-account-update (status and owner columns were granted above)
+GRANT DELETE ON contact, crm_account TO srca_web;                    -- app-crm-contacts-delete, app-crm-account-delete (an account's notes go with it: crm_note ON DELETE CASCADE)
+
+-- CMS and consent withdrawal (feature/CMSconsentandprivacy, 2026-12-02).
+GRANT INSERT ON content_item, content_version TO srca_web;                  -- app-content-item-insert, app-content-version-insert
+GRANT UPDATE (status, published_by, published_at) ON content_version TO srca_web; -- publish / archive / unpublish only; title and body are never rewritten
+
+-- AI triage and draft replies (feature/ai-triage, 2026-12-02). [extra, not from class]: the
+-- column-level UPDATE below lets the app record only a staff member's review of a suggestion.
+GRANT INSERT ON ai_run, ai_triage TO srca_web;                       -- app-ai-run-insert, app-ai-triage-insert (SELECT already granted above)
+GRANT UPDATE (final_type_id, final_focus_area_id, final_value_tier, final_is_spam,
+              final_owner_user_id, reviewed_by, reviewed_at) ON ai_triage TO srca_web; -- app-ai-triage-review; predicted_* can never be changed
 
 -- Identity sequences for the tables the app inserts into with a generated id.
 -- (field_entry ids are client-generated UUIDs, so it needs no sequence.)
@@ -83,5 +115,10 @@ GRANT USAGE ON SEQUENCE contact_contact_id_seq TO srca_web;     -- Q6
 GRANT USAGE ON SEQUENCE audit_log_audit_id_seq TO srca_web;     -- Q11, Q16
 GRANT USAGE ON SEQUENCE crm_account_account_id_seq TO srca_web; -- app-account-insert
 GRANT USAGE ON SEQUENCE inquiry_inquiry_id_seq TO srca_web;     -- app-inquiry-insert
+GRANT USAGE ON SEQUENCE crm_note_note_id_seq TO srca_web;       -- app-note-insert
+GRANT USAGE ON SEQUENCE content_item_content_id_seq TO srca_web;       -- app-content-item-insert
+GRANT USAGE ON SEQUENCE content_version_version_id_seq TO srca_web;    -- app-content-version-insert
+GRANT USAGE ON SEQUENCE email_message_email_id_seq TO srca_web; -- app-reply-insert
+GRANT USAGE ON SEQUENCE ai_run_ai_run_id_seq TO srca_web;           -- app-ai-run-insert
 
--- No DELETE anywhere: no current query deletes a row.
+-- DELETE is granted only on entry_metric (field sync) and contact + crm_account (Lite CRM delete, which the app refuses when the account has inquiries).

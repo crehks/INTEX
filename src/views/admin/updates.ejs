@@ -1,0 +1,47 @@
+<%# Updates and results: every item with its newest version. Editing never changes the public site; an item is live only while a version is "published". %>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const day = (d) => new Date(d).toLocaleDateString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric' });
+  const typeLabel = (code) => (types.find((t) => t.code === code) || { label: code }).label.replace(/ \(.*/, '');
+  const noDb = typeof dbDown !== 'undefined' && dbDown;
+  // Plain words for the state, newest version first.
+  const state = (i) => {
+    if (i.latest_status === 'published') return `Published (version ${i.version_no})`;
+    if (i.latest_status === 'draft') return i.live_version ? `Published (version ${i.live_version}), newer draft (version ${i.version_no})` : `Draft (version ${i.version_no}), not public`;
+    return i.live_version ? `Published (version ${i.live_version})` : `Not public (version ${i.version_no} archived)`;
+  };
+%>
+<div class="staff-page">
+  <div class="staff-page__head">
+    <h1>Updates and results</h1>
+    <p class="staff-page__intro">Stories, pages and business profiles. Saving an edit makes a new draft; nothing changes on the public site until you publish it.</p>
+    <p><a class="button" href="/admin/updates/new">New item</a></p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <% if (noDb) { %>
+    <div class="notice" role="status"><p class="notice__title">No data yet</p><p><%= dbDown %></p></div>
+  <% } else if (items.length === 0) { %>
+    <div class="notice" role="note"><p class="notice__title">Nothing here yet</p><p>Create the first item with the New item button.</p></div>
+  <% } else { %>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Web address</th><th scope="col">State</th><th scope="col">Last saved</th></tr></thead>
+        <tbody>
+          <% items.forEach((i) => { %>
+            <tr data-content="<%= i.slug %>" data-state="<%= i.latest_status %>">
+              <td><a href="/admin/updates/<%= i.content_id %>"><%= i.title || i.slug %></a></td>
+              <td><%= typeLabel(i.content_type) %></td>
+              <td><code><%= i.slug %></code></td>
+              <td><%= state(i) %></td>
+              <td><%= day(i.latest_at) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>

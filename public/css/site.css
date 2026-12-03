@@ -551,8 +551,7 @@ a:hover { color: var(--color-link-hover); text-decoration-thickness: 2px; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
-/* ================= Approved color-block homepage =================
-   Kept scoped to Home so inner pages and staff screens retain their layouts. */
+/* ================= Approved color-block homepage ==========   Kept scoped to Home so inner pages and staff screens retain their layouts. */
 .site-header {
   position: sticky; top: 0; z-index: 50;
   background: var(--sea-teal); color: var(--sea-paper);
@@ -969,3 +968,27 @@ a:hover { color: var(--color-link-hover); text-decoration-thickness: 2px; }
 @media (min-width: 48rem) {
   .about-hero__inner { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); }
 }
+=======
+/* ---------- Updates, privacy and accountability pages (feature/CMSconsentandprivacy) ---------- */
+.updates { list-style: none; padding: 0; display: grid; gap: var(--space-6); margin-top: var(--space-6); max-width: 46rem; }
+.updates__meta { font-size: var(--text-sm); color: var(--color-ink-muted); }
+.updates__title { font-size: var(--text-2xl); margin-block: var(--space-1) var(--space-2); }
+.updates__excerpt { overflow-wrap: anywhere; }
+.update .prose { max-width: 42rem; margin-top: var(--space-5); }
+.prose p { white-space: pre-line; overflow-wrap: anywhere; margin-bottom: var(--space-4); }
+.prose-page { max-width: 46rem; }
+.prose-page section { margin-top: var(--space-6); }
+.prose-page p { margin-bottom: var(--space-3); }
+.draft-banner { padding: var(--space-3) var(--space-4); border: 2px solid var(--sea-teal); border-radius: var(--radius-md); background: var(--sea-foam); }
+.accountability section { margin-top: var(--space-6); }
+.accountability .table-wrap { overflow-x: auto; }
+.accountability .table { width: 100%; border-collapse: collapse; }
+.accountability .table caption { text-align: left; padding-bottom: var(--space-2); }
+.accountability .table th, .accountability .table td { text-align: left; padding: var(--space-3); border-bottom: 1px solid var(--sea-lagoon); }
+.accountability .table__sub { font-size: var(--text-sm); color: var(--color-ink-muted); }
+
+/* ---------- Field visit photos on Home (consent-gated) and footer utility links ---------- */
+.site-footer__links-wrap { grid-column: 1 / -1; }
+.site-footer__links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin: 0; padding: 1rem 0 0; list-style: none; border-top: 1px solid rgb(255 255 255 / 0.25); font-size: 0.85rem; }
+.site-footer__links a { color: inherit; }
+.site-footer__links .site-footer__staff { margin-left: auto; opacity: 0.85; }

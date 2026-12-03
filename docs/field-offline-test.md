@@ -46,3 +46,15 @@ The phone must reach the app over **HTTPS** (service workers need a secure page;
 - DevTools → Application → **Manifest**: name "SR&C Field", start URL `/field`, display `standalone`, both icons, and no errors under "Installability".
 - Claude checked this through Chrome's own installability check (DevTools protocol `Page.getInstallabilityErrors`): **no errors** in a normal profile. (In a private window Chrome refuses install by design.)
 - Lighthouse (class tool, IS 401): DevTools → Lighthouse → Accessibility. Note that current Lighthouse versions no longer have a "PWA/installable" category, so installability is checked in the Manifest panel instead.
+
+## E. Multi-day offline gap (photo drafts)
+Why: `srca.sid` lasts 8 hours, but a field worker can be out of signal for days. The `srca.fieldOwner` cookie (a UI hint only, never authorizes anything) now lasts **14 days**, so photo drafts stay visible to their owner after the session is gone.
+1. Sign in as a field worker, open `/field` once with signal, then go offline (airplane mode).
+2. Simulate the gap: the session is gone on the server (restart the server, or wait past 8 hours). The page stays cached.
+3. Offline, record one **non-photo** entry and one **photo** entry (consent first). Both save and both show in the list. The status bar says "Your entries are safe on this phone. Sign in when you have signal to send them."
+4. Go back online. The banner "Your sign-in has expired" and the same line show; nothing is lost; photo drafts are still listed.
+5. Sign in as the **same** worker: all entries send, exactly one row each in the database, a replay changes nothing.
+6. Repeat 1-4, then sign in as a **different** worker on the same phone: the first worker's drafts (photo and non-photo) are not listed, not sent and not deleted. Signing back in as the first worker shows them again.
+7. Sign out: the `srca.fieldOwner` cookie is removed (DevTools > Application > Cookies, path `/field`).
+8. The cookie's expiry in DevTools should be about 14 days out; `srca.sid` is still about 8 hours.
+(Automated with Playwright on 2026-12-02; see HANDOFF "Offline session gap".)

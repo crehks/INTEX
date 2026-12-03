@@ -1,12 +1,8 @@
-// Rate limits and spam traps for public forms.
-//
-// The counters live in each instance's memory (express-rate-limit's default store).
-// With N Beanstalk instances a client could in theory get N times the cap; that is
-// acceptable for spam control on a small site and avoids a Redis/DB dependency.
-// req.ip is the real client address because app.js sets trust proxy = 1 (the ALB).
+// Rate limits and a spam trap for public forms. Counters live in each instance's memory: with several instances a client could get N times the cap,
+// which is fine for spam control and avoids a Redis/database dependency.
 const { rateLimit } = require('express-rate-limit');
 
-// One friendly page for every limit, in the site's own words, instead of a bare 429.
+// One friendly page for every limit instead of a bare 429.
 function tooMany(req, res) {
   res.status(429).render('error', {
     title: 'Please wait a few minutes',
@@ -14,7 +10,7 @@ function tooMany(req, res) {
   });
 }
 
-// Inquiry form: a real person sends one or two; 5 in 10 minutes is generous.
+// Inquiry form: a real person sends one or two, so 5 in 10 minutes is generous.
 const inquiryLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   limit: 5,
@@ -23,9 +19,7 @@ const inquiryLimiter = rateLimit({
   handler: tooMany,
 });
 
-// Staff sign-in: slows password guessing. Only FAILED attempts count
-// (skipSuccessfulRequests: a successful sign-in redirects with a 302, a failure answers
-// 401), so staff who share an office IP are not locked out by each other's normal use.
+// Staff sign-in: slows password guessing. Only failed attempts count, so staff sharing an office IP aren't locked out by normal use.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,

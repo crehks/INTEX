@@ -1,0 +1,85 @@
+<%# One content item: its public state, an edit form (saves a new draft), Publish/Unpublish and the version history. Bodies are printed escaped, never as HTML. %>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const err = (k) => (errors && errors[k]) || '';
+  const bad = (k) => (err(k) ? ' aria-invalid="true"' : '');
+  const draftToPublish = newest.status === 'draft' ? newest : null;
+  const form = values || { title: newest.title || '', body: newest.body };
+  const statusWord = { draft: 'Draft', published: 'Published (live)', archived: 'Archived' };
+  const isStory = item.content_type === 'story';
+%>
+<div class="staff-page inquiry">
+  <p class="staff-page__back"><a href="/admin/updates">&larr; All items</a></p>
+  <div class="staff-page__head">
+    <h1><%= newest.title || item.slug %></h1>
+    <p class="staff-page__intro"><code><%= item.slug %></code>, <%= item.content_type.replace('_', ' ') %><%= item.project ? `, ${item.project}` : '' %>.</p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+  <% if (Object.keys(errors).length) { %>
+    <p class="form-message form-message--error" role="alert">Fix the problem marked below. Nothing was saved.</p>
+  <% } %>
+
+  <section class="inquiry__card" aria-labelledby="state-title">
+    <h2 id="state-title" class="staff-section-title">On the public site</h2>
+    <% if (!live) { %>
+      <p data-state="not-public">Not public. Only drafts and archived versions exist.</p>
+    <% } else if (visible) { %>
+      <p data-state="public">Live: version <%= live.version_no %>, published <%= when(live.published_at) %><%= live.published_by_name ? ` by ${live.published_by_name}` : '' %>.
+        <% if (item.content_type !== 'block') { %><a href="/updates/<%= item.slug %>">View the public page</a>.<% } %></p>
+    <% } else { %>
+      <p data-state="hidden">Published, but <strong>hidden</strong>:
+        <%= isStory ? 'a story shows only while its field entry is approved, someone consented to a story or both, and nobody on the entry has withdrawn consent.' : 'blocks are parts of other pages and have no page of their own.' %>
+        <% if (isStory) { %>Entry status: <%= item.entry_status || 'unknown' %>.<% } %></p>
+    <% } %>
+    <% if (isStory && item.entry_status && item.entry_status !== 'approved') { %>
+      <p class="review-card__none">This story's field entry is <%= item.entry_status %>, so it stays off the public site until the entry is approved.</p>
+    <% } %>
+    <div class="inline-form">
+      <% if (draftToPublish) { %>
+        <form method="post" action="/admin/updates/<%= item.content_id %>/publish">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <input type="hidden" name="version_id" value="<%= draftToPublish.version_id %>">
+          <button class="button" type="submit">Publish version <%= draftToPublish.version_no %></button>
+        </form>
+      <% } %>
+      <% if (live) { %>
+        <form method="post" action="/admin/updates/<%= item.content_id %>/unpublish">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <button class="button button--quiet" type="submit">Take off the public site</button>
+        </form>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="inquiry__card" aria-labelledby="edit-title">
+    <h2 id="edit-title" class="staff-section-title">Edit</h2>
+    <p class="table__sub">Saving makes version <%= newest.version_no + 1 %> as a draft. The live text does not change until you publish.</p>
+    <form method="post" action="/admin/updates/<%= item.content_id %>" class="stack-form stack-form--wide" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <label class="field__label" for="title">Title</label>
+      <input class="field__input" id="title" name="title" type="text" maxlength="200" value="<%= form.title %>"<%- bad('title') %>>
+      <% if (err('title')) { %><span class="field__error"><%= err('title') %></span><% } %>
+      <label class="field__label" for="body">Text</label>
+      <textarea class="field__input field__input--long" id="body" name="body" rows="10" maxlength="6000"<%- bad('body') %>><%= form.body %></textarea>
+      <% if (err('body')) { %><span class="field__error"><%= err('body') %></span><% } %>
+      <button class="button button--quiet" type="submit">Save as new draft</button>
+    </form>
+  </section>
+
+  <section class="inquiry__card" aria-labelledby="hist-title">
+    <h2 id="hist-title" class="staff-section-title">Version history</h2>
+    <ul class="inquiry__log">
+      <% versions.forEach((v) => { %>
+        <li data-version="<%= v.version_no %>" data-status="<%= v.status %>">
+          <strong>Version <%= v.version_no %>: <%= statusWord[v.status] %></strong>
+          <span class="table__sub"> saved <%= when(v.created_at) %> by <%= v.created_by_name %><%= v.published_at ? `, published ${when(v.published_at)}${v.published_by_name ? ` by ${v.published_by_name}` : ''}` : '' %></span>
+          <details><summary><%= v.title || 'No title' %></summary><p class="inquiry__message"><%= v.body %></p></details>
+        </li>
+      <% }) %>
+    </ul>
+  </section>
+</div>

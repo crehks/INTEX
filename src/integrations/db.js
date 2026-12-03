@@ -1,25 +1,16 @@
-// PostgreSQL connection. One shared pool per app instance: Beanstalk runs several
-// instances behind the load balancer, and each keeps a small pool so RDS is not
-// flooded with connections. There is no stub here on purpose: locally the app talks
-// to a real PostgreSQL 16 (Docker) loaded with db/sr&c_schema.sql, so every number
-// on screen comes from the same SQL that will run on RDS.
+// PostgreSQL connection: one small shared pool per instance so RDS isn't flooded. No stub on purpose; locally the app uses a real PostgreSQL loaded from db/sr&c_schema.sql.
 const fs = require('fs');
 const { Pool, types } = require('pg');
 const config = require('../config');
 
-// TLS to the database. With the RDS CA bundle (DB_SSL_CA_PATH) the certificate is
-// verified, which also blocks a man-in-the-middle. Without it, DB_SSL=true still
-// encrypts but trusts any certificate (kept as a fallback so a missing bundle cannot
-// take the site down). Local Docker has no TLS at all (DB_SSL=false).
+// TLS to the database. With the RDS CA bundle (DB_SSL_CA_PATH) the certificate is verified. Without it, DB_SSL=true still encrypts but trusts any certificate (fallback so a missing bundle can't take the site down).
 function sslOptions(db) {
   if (!db.ssl) return false;
   if (db.sslCaPath) return { ca: fs.readFileSync(db.sslCaPath, 'utf8'), rejectUnauthorized: true };
   return { rejectUnauthorized: false };
 }
 
-// Return DATE columns as plain 'YYYY-MM-DD' strings. By default pg turns them into
-// JavaScript Dates at local midnight, which shifts "as of" dates by a day whenever
-// the server's time zone differs from the reader's (Honiara is UTC+11).
+// Return DATE columns as 'YYYY-MM-DD' strings; JavaScript Dates would shift "as of" dates by a day across time zones.
 types.setTypeParser(1082, (value) => value);
 
 const pool = new Pool({
@@ -34,8 +25,7 @@ const pool = new Pool({
   connectionTimeoutMillis: 5000,
 });
 
-// An idle client can error if the database restarts. Log it instead of letting the
-// unhandled 'error' event crash the whole process.
+// An idle client can error if the database restarts; log it instead of crashing the process.
 pool.on('error', (err) => console.error('[db] idle client error:', err.message));
 
 /**

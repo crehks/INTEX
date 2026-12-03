@@ -1,19 +1,6 @@
-// Public-site copy and photo choices that are not in the database yet.
-//
-// Client source notes for this copy:
-//   [profile]  "Company Profile" PDF (vision, mission, values, programs, oversight, contact)
-//   [founders] "SRCA Founders Bio" (Corey and Janis Lindley)
-//   [slides]   "Solomon Rise & Care - BYU IS Students" slides (focus areas, partners), as
-//              summarised in INTEX/HANDOFF.md "Client clarifications"
-// Homepage focus-area names, summaries, and cover-photo choices live here so the
-// public cards stay coherent. Programs and approved headline numbers come from the
-// database; this file also supplies the longer explanatory text and photo galleries.
-// When the CMS (site management) is built, these blocks move into content_item rows.
-//
-// Photos: client-supplied, resized with GPS/EXIF stripped. A small 480 px option keeps
-// single-density mobile downloads lighter; 800/1600 files serve larger screens. `w`/`h`
-// reserve the right space before each image loads. The larger files keep their true
-// widths in `srcset`, since some portrait source images are narrower than 1600 px.
+// Public-site copy and photo choices not yet in the database. Every sentence comes from the client's own material (company profile, founders bio, student slides).
+// Focus-area names, programs and headline numbers come from the database; this file adds the longer text and photos.
+// Photos are client-supplied, resized with GPS/EXIF stripped; `w`/`h` give the 800 px size so the browser reserves space before loading.
 
 const photo = (name, alt, w, h, largeWidth = 1600) => ({
   src: `/img/photos/${name}-800.jpg`,
@@ -48,8 +35,7 @@ const photos = {
   fieldOfficers: photo('field-officers', 'Two SR&C field officers in matching polo shirts', 800, 1067, 1536),
 };
 
-// The three focus areas, keyed by focus_area.slug. `figures` names which Q1 headline
-// labels belong to each area, so the expanded panel shows that area's own numbers.
+// The three focus areas, keyed by slug. `figures` names which headline labels belong to each area.
 const focusAreas = {
   education: {
     name: 'Education',
@@ -140,8 +126,7 @@ const organization = {
   },
 };
 
-// Get involved: three paths (brief), each ending at the inquiry form with the type
-// already chosen. `type` is an inquiry_type.code from the database.
+// Get involved paths: each ends at the inquiry form with the type pre-chosen (`type` is an inquiry_type code).
 const paths = [
   {
     key: 'donors',

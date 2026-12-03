@@ -15,7 +15,7 @@
 
 // Bump VERSION whenever a cached file changes: the new worker installs a fresh cache
 // and deletes the old one, so phones pick up the new app on their next online visit.
-const VERSION = '2026-12-01.2'; // .2: design overhaul (new field.css, brand font)
+const VERSION = '2026-12-02.3'; // offline status line; owner hint kept 14 days
 const CACHE = `srca-field-${VERSION}`;
 
 // Static files: same for everyone, cached at install.

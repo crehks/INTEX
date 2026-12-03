@@ -1,27 +1,16 @@
 // npm run budget: checks the field app's first-load weight against its 1 MB budget.
-//
-// Requests /field from the RUNNING app, then every asset the page references (stylesheets,
-// scripts, manifest, favicon, images) and every url() inside those stylesheets, and adds up
-// the bytes actually transferred. It asks for gzip/br and counts the compressed bytes on
-// the wire (no decompression), because that is what a phone on slow 3G downloads.
-// Manifest icons are listed but not counted: the browser fetches them at install, not on
-// first load. Exits non-zero above the budget so it can gate a deploy.
-//
-// The field app is behind staff sign-in (since Prompt 1), so the script signs in first as a
-// viewer and measures every field page a worker opens: /field and the entry form.
-// The password comes from an environment variable only, never from a file:
-//   BUDGET_EMAIL (default ruth.maeta@srca.example, a seed viewer) and
-//   BUDGET_PASSWORD (or DEV_SEED_PASSWORD, the local seed password).
-//
-// Usage: npm run budget            (defaults to http://localhost:PORT)
-//        BUDGET_URL=https://example.org npm run budget
+// Signs in as a viewer, requests /field and the entry form from the running app, then every asset they reference (including url() in stylesheets),
+// and adds up the compressed bytes transferred (what a phone on slow 3G downloads). Manifest icons are listed but not counted (fetched at install).
+// Exits non-zero above the budget so it can gate a deploy. The password comes only from an environment variable:
+// BUDGET_EMAIL (default: a seed viewer) and BUDGET_PASSWORD (or DEV_SEED_PASSWORD).
+// Usage: npm run budget   or   BUDGET_URL=https://example.org npm run budget
 const http = require('http');
 const https = require('https');
 
 const BUDGET = 1000000;
 const base = new URL(process.env.BUDGET_URL || `http://localhost:${process.env.PORT || 3000}`);
 
-// Raw GET: returns transferred bytes and the (decoded only if needed) text.
+// Raw GET: returns transferred bytes and the text.
 let cookie = '';
 function get(url) {
   const lib = url.protocol === 'https:' ? https : http;
@@ -42,13 +31,13 @@ function get(url) {
   });
 }
 
-// Attribute values for tags that cause a download on first load.
+// Attributes on tags that download something on first load.
 function htmlRefs(html) {
   const refs = [];
   const re = /<(link|script|img)\b[^>]*?\b(href|src)="([^"]+)"[^>]*>/gi;
   for (const m of html.matchAll(re)) {
     const tag = m[0];
-    // Preconnect/dns-prefetch hints download nothing themselves.
+    // Preconnect/dns-prefetch hints download nothing.
     if (/rel="(preconnect|dns-prefetch)"/.test(tag)) continue;
     refs.push(m[3]);
   }
@@ -57,8 +46,7 @@ function htmlRefs(html) {
 
 const cssRefs = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((m) => m[1]);
 
-// Sign in like a browser: read the CSRF token from the sign-in page, then POST the form.
-// Keeps the session cookie in `cookie` for every later request.
+// Sign in like a browser: read the CSRF token from the sign-in page, POST the form, keep the session cookie.
 function request(url, options, body) {
   const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
@@ -95,8 +83,7 @@ async function main() {
   const queue = [];
   const seen = new Set();
   let manifest = null;
-  // Both pages a field worker opens. Shared files (CSS, scripts) are counted once, as
-  // the browser downloads them once.
+  // Both pages a field worker opens; shared files are counted once, as the browser downloads them once.
   for (const pagePath of ['/field', '/field/new']) {
     const page = new URL(pagePath, base);
     const html = await get(page);
@@ -105,8 +92,7 @@ async function main() {
     seen.add(page.href);
     htmlRefs(html.text).forEach((r) => queue.push(new URL(r, page)));
   }
-  // The service worker is registered from JavaScript (not a tag the scan can see), and
-  // on that same first visit it downloads its offline page. Both count toward the budget.
+  // The service worker is registered from JavaScript, so the page scan can't see it; it and its offline page download on the first visit, so count them.
   ['/field/sw.js', '/field/offline.html'].forEach((p) => queue.push(new URL(p, base)));
 
   while (queue.length) {

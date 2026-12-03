@@ -1,5 +1,4 @@
-// Entry point. Elastic Beanstalk's Node platform runs `npm start`, which runs this
-// file, and sets PORT itself (the nginx proxy forwards to it).
+// Entry point: Elastic Beanstalk runs `npm start`, which runs this file; PORT is set by the platform.
 const config = require('./src/config');
 const app = require('./src/app');
 

@@ -1,22 +1,12 @@
-// Field sync, network part: talks to the server and nothing else (no page code, no
-// storage). field-queue.js decides WHAT to send and WHEN; this file only knows HOW.
-//
-// How a sync authenticates when the page was loaded hours ago, maybe offline:
-//  - Session: the staff session cookie (express-session, httpOnly, 8 hours) is sent by
-//    the browser automatically with every same-origin fetch. Nothing is stored in JS.
-//  - CSRF: the token is never taken from the (possibly days-old, cached) page. Right
-//    before each sync batch we ask GET /field/api/token for the session's current token.
-//    The service worker never caches /field/api/*, so this is always a live answer.
-//  - Session gone (expired, server restarted, signed out): the token call answers 401.
-//    The queue stops, every entry stays on the phone, and the page asks the person to
-//    sign in again. Nothing is deleted.
-// fetch() and JSON are not from IS 403 class code; approved by Cameron 2026-12-01.
+// Field sync, network part: how to talk to the server (field-queue.js decides what to send and when).
+// - Session: the httpOnly session cookie is sent automatically with every same-origin fetch; nothing is stored in JS.
+// - CSRF: never taken from the cached page; before each batch we ask GET /field/api/token for the current token (never cached by the service worker).
+// - Session gone: the token call answers 401, the queue stops, entries stay on the phone and the person is asked to sign in. Nothing is deleted.
+// fetch() and JSON are not from class code; approved by Cameron.
 (function () {
   'use strict';
 
-  // Slow 3G can stall a request forever. After this long we give up on the attempt
-  // and the queue retries later; the server is idempotent, so a request that DID
-  // arrive is harmless to send again.
+  // Slow 3G can stall a request forever, so give up after this long and retry later; the server is idempotent, so a request that did arrive is harmless to resend.
   const TIMEOUT_MS = 20000;
 
   /**
@@ -61,8 +51,8 @@
     } catch (err) {
       return { kind: 'retry', body };
     }
-    if (res.ok && body.status === 'synced') return { kind: 'synced', body };
-    if (res.status === 400) return { kind: 'invalid', body };
+    if (res.ok && body.status === 'synced' && (!entry.photo || body.photo_saved === true)) return { kind: 'synced', body };
+    if (res.status === 400 || res.status === 413) return { kind: 'invalid', body };
     if (res.status === 401) return { kind: 'signedout', body };
     if (res.status === 403 && body.status === 'csrf') return { kind: 'csrf', body };
     if (res.status === 403) return { kind: 'forbidden', body };

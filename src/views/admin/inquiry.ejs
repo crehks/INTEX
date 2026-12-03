@@ -1,0 +1,175 @@
+<%# One inquiry: the message, sender, CRM account, notes and staff actions. Every action is a normal form POST with the CSRF token that redirects back here, so a reload never repeats it. %>
+<%
+  const honiara = { timeZone: 'Pacific/Guadalcanal' };
+  const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const closed = Boolean(inquiry.closed_at);
+%>
+<div class="staff-page inquiry">
+  <p class="staff-page__back"><a href="/admin/inquiries">&larr; All inquiries</a></p>
+  <div class="staff-page__head">
+    <h1>Inquiry from <%= inquiry.full_name %></h1>
+    <p class="staff-page__intro">
+      <%= inquiry.type %>, received <time datetime="<%= new Date(inquiry.submitted_at).toISOString() %>"><%= when(inquiry.submitted_at) %></time> (Honiara time).
+      <% if (closed) { %><strong>Closed</strong> <%= when(inquiry.closed_at) %><%= inquiry.closed_by_name ? ` by ${inquiry.closed_by_name}` : '' %>.<% } %>
+    </p>
+    <% if (overdue) { %><p class="flag flag--late" data-flag="overdue">No reply after 5 business days. Log a sent reply to clear this flag.</p><% } %>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <div class="inquiry__grid">
+    <section class="inquiry__card" aria-labelledby="msg-title">
+      <h2 id="msg-title" class="staff-section-title">Message</h2>
+      <p class="inquiry__message"><%= inquiry.message %></p>
+      <dl class="review-card__facts">
+        <div><dt>Sent from</dt><dd><%= inquiry.source_page %></dd></div>
+        <% if (inquiry.giving_range) { %><div><dt>Giving range</dt><dd><%= inquiry.giving_range %></dd></div><% } %>
+        <% if (inquiry.university_program) { %><div><dt>University program</dt><dd><%= inquiry.university_program %></dd></div><% } %>
+        <div><dt>Focus areas</dt><dd><%= focus.length ? focus.map((f) => f.name).join(', ') : 'None chosen' %></dd></div>
+      </dl>
+    </section>
+
+    <section class="inquiry__card" aria-labelledby="contact-title">
+      <h2 id="contact-title" class="staff-section-title">Contact and account</h2>
+      <dl class="review-card__facts">
+        <div><dt>Name</dt><dd><%= inquiry.full_name %><%= inquiry.job_title ? `, ${inquiry.job_title}` : '' %></dd></div>
+        <div><dt>Email</dt><dd><a href="mailto:<%= inquiry.email %>"><%= inquiry.email %></a></dd></div>
+        <% if (inquiry.phone) { %><div><dt>Phone</dt><dd><%= inquiry.phone %></dd></div><% } %>
+        <div><dt>Country</dt><dd><%= inquiry.country_code %><%= inquiry.region ? `, ${inquiry.region}` : '' %></dd></div>
+        <div><dt>Account</dt><dd><%= inquiry.account %> (<%= inquiry.is_organization ? 'organization' : 'individual' %>)</dd></div>
+        <div><dt>Status</dt><dd data-field="status"><%= inquiry.status %></dd></div>
+        <div><dt>Owner</dt><dd data-field="owner"><%= inquiry.owner || 'Unassigned' %></dd></div>
+      </dl>
+
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/status" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label class="field__label" for="crm_status_id">Account status</label>
+        <select class="field__input field__input--short" id="crm_status_id" name="crm_status_id">
+          <% statuses.forEach((s) => { %><option value="<%= s.crm_status_id %>"<%= s.crm_status_id === inquiry.crm_status_id ? ' selected' : '' %>><%= s.label %></option><% }) %>
+        </select>
+        <button class="button button--quiet" type="submit">Set status</button>
+      </form>
+
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/owner" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label class="field__label" for="owner_user_id">Owner</label>
+        <select class="field__input field__input--short" id="owner_user_id" name="owner_user_id">
+          <option value="">Unassigned</option>
+          <% owners.forEach((o) => { %><option value="<%= o.user_id %>"<%= o.user_id === inquiry.owner_user_id ? ' selected' : '' %>><%= o.display_name %></option><% }) %>
+        </select>
+        <button class="button button--quiet" type="submit">Set owner</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="inquiry__card" aria-labelledby="ai-title" data-section="ai">
+    <h2 id="ai-title" class="staff-section-title">AI suggestion</h2>
+    <% if (triage) { %>
+      <% const done = Boolean(triage.reviewed_at); %>
+      <p class="table__sub">Suggested by AI on <%= when(triage.suggested_at) %>. It is a suggestion only: check it before you rely on it. Nothing was sent or assigned.</p>
+      <% if (triage.predicted_is_spam) { %><p class="flag flag--late" data-flag="ai-spam">AI thinks this inquiry may be spam.</p><% } %>
+      <dl class="review-card__facts" data-field="ai-prediction">
+        <div><dt>Type</dt><dd><%= triage.predicted_type %></dd></div>
+        <div><dt>Focus area</dt><dd><%= triage.predicted_focus_area %></dd></div>
+        <div><dt>Likely value</dt><dd><%= triage.predicted_value_tier %></dd></div>
+        <div><dt>Suggested owner</dt><dd><%= triage.suggested_owner || 'None' %></dd></div>
+      </dl>
+      <% if (done) { %><p class="table__sub" data-field="ai-reviewed">Reviewed by <%= triage.reviewed_by_name || 'staff' %>, <%= when(triage.reviewed_at) %>.</p><% } %>
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/ai-review" class="stack-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <p class="table__sub">Your decision (start from the AI's answer, change anything that is wrong):</p>
+        <label class="field__label" for="ai-type">Type</label>
+        <select class="field__input field__input--short" id="ai-type" name="type_id">
+          <% const typeNow = done ? triage.final_type_id : triage.predicted_type_id; types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%= t.inquiry_type_id === typeNow ? ' selected' : '' %>><%= t.label %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-focus">Focus area</label>
+        <select class="field__input field__input--short" id="ai-focus" name="focus_area_id">
+          <% const focusNow = done ? triage.final_focus_area_id : triage.predicted_focus_area_id; focusAreas.forEach((f) => { %><option value="<%= f.focus_area_id %>"<%= f.focus_area_id === focusNow ? ' selected' : '' %>><%= f.name %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-tier">Likely value</label>
+        <select class="field__input field__input--short" id="ai-tier" name="value_tier">
+          <% const tierNow = done ? triage.final_value_tier : triage.predicted_value_tier; valueTiers.forEach((v) => { %><option value="<%= v %>"<%= v === tierNow ? ' selected' : '' %>><%= v %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-owner">Owner</label>
+        <select class="field__input field__input--short" id="ai-owner" name="owner_user_id">
+          <% const ownerNow = done ? triage.final_owner_user_id : triage.suggested_owner_user_id; %>
+          <option value="">Unassigned</option>
+          <% owners.forEach((o) => { %><option value="<%= o.user_id %>"<%= o.user_id === ownerNow ? ' selected' : '' %>><%= o.display_name %></option><% }) %>
+        </select>
+        <label class="field__label" for="ai-spam"><input type="checkbox" id="ai-spam" name="is_spam"<%= (done ? triage.final_is_spam : triage.predicted_is_spam) ? ' checked' : '' %>> This is spam</label>
+        <button class="button button--quiet" type="submit"><%= done ? 'Update my review' : 'Save my review' %></button>
+      </form>
+    <% } else if (closed) { %>
+      <p class="review-card__none">This inquiry is closed, so there is no AI suggestion.</p>
+    <% } else if (!aiConfigured) { %>
+      <p class="review-card__none" data-field="ai-off">AI unavailable. Triage and reply by hand; nothing else changes.</p>
+    <% } else { %>
+      <p class="table__sub">The AI reads the message text (email addresses and phone numbers removed; never the sender's name or details) and suggests a type, focus area, likely value and a spam check, plus a first reply you can edit. Nothing is sent automatically.</p>
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/ai">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="button" type="submit">Suggest triage and draft reply</button>
+      </form>
+    <% } %>
+  </section>
+
+  <section class="inquiry__card" aria-labelledby="reply-title">
+    <h2 id="reply-title" class="staff-section-title">Replies</h2>
+    <% if (replies.length) { %>
+      <ul class="inquiry__log">
+        <% replies.forEach((r) => { %>
+          <li><strong><%= r.subject %></strong><br>
+            <span class="table__sub">Sent <%= when(r.sent_at) %><%= r.sent_by ? ` by ${r.sent_by}` : '' %></span>
+            <p class="inquiry__message"><%= r.body %></p></li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="review-card__none">No reply has been logged yet.</p>
+    <% } %>
+    <% if (!closed) { %>
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/reply" class="stack-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <% if (draft) { %><p class="table__sub" data-field="ai-draft-note">This is a first draft written by AI. Read it, edit it, and only then send. Nothing is sent until you press the button.</p><% } %>
+        <label class="field__label" for="reply-subject">Subject</label>
+        <input class="field__input" id="reply-subject" name="subject" type="text" maxlength="200" required value="<%= defaultSubject %>">
+        <label class="field__label" for="reply-body">Reply to <%= inquiry.full_name %></label>
+        <textarea class="field__input" id="reply-body" name="body" rows="5" minlength="5" maxlength="4000" required><%= defaultBody %></textarea>
+        <button class="button" type="submit">Send and log reply</button>
+      </form>
+    <% } %>
+  </section>
+
+  <section class="inquiry__card" aria-labelledby="notes-title">
+    <h2 id="notes-title" class="staff-section-title">Notes</h2>
+    <% if (notes.length) { %>
+      <ul class="inquiry__log">
+        <% notes.forEach((n) => { %>
+          <li>
+            <span class="table__sub"><%= n.author %>, <%= when(n.created_at) %><%= n.inquiry_id && n.inquiry_id !== inquiry.inquiry_id ? ' (about another inquiry from this account)' : '' %></span>
+            <p class="inquiry__message"><%= n.body %></p>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="review-card__none">No notes yet.</p>
+    <% } %>
+    <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/note" class="stack-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <label class="field__label" for="note-body">Add a note</label>
+      <textarea class="field__input" id="note-body" name="body" rows="3" maxlength="2000" required></textarea>
+      <button class="button button--quiet" type="submit">Add note</button>
+    </form>
+  </section>
+
+  <% if (!closed) { %>
+    <section class="inquiry__card" aria-labelledby="close-title">
+      <h2 id="close-title" class="staff-section-title">Close this inquiry</h2>
+      <p>Closing records the date and who closed it. A closed inquiry is no longer flagged for a late reply.</p>
+      <form method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/close">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="button button--quiet" type="submit">Close inquiry</button>
+      </form>
+    </section>
+  <% } %>
+</div>

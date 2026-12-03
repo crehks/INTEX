@@ -1,15 +1,11 @@
-// Field home: draws "On this phone" from the IndexedDB queue (works offline) and
-// "Review status" from GET /field/api/my-entries (online only, never cached).
-// Redraws whenever the queue changes (the srca:queue event from field-queue.js).
+// Field home: draws "On this phone" from the IndexedDB queue (works offline) and "Review status" from /field/api/my-entries (online only, never cached).
+// Redraws whenever the queue changes.
 (function () {
   'use strict';
 
   const $ = (id) => document.getElementById(id);
 
-  // Badge text per state: always words; field.css adds a matching shape/color.
-  // Design overhaul 2026-12-01 (team notes): a field worker needs three plain states,
-  // Sent / Waiting to send / Needs a fix. Office review status is not shown, except
-  // a returned entry, which needs a fix.
+  // Badge text per state, always words (field.css adds a shape and color). A field worker sees three states: Sent, Waiting to send, Needs a fix.
   function badge(rec) {
     if (rec.status === 'saved') return { cls: 'saved', text: 'Waiting to send' };
     if (rec.status === 'syncing') return { cls: 'syncing', text: 'Sending…' };
@@ -23,8 +19,7 @@
 
   const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 
-  // Build one card with createElement + textContent (never innerHTML with entry text,
-  // so a note can never inject markup into the page).
+  // Build one card with createElement + textContent, never innerHTML with entry text, so a note can't inject markup.
   function card({ title, meta, badgeCls, badgeText, detail, editHref }) {
     const li = document.createElement('li');
     li.className = 'entry-card';
@@ -56,7 +51,7 @@
 
   async function renderPhone() {
     const { mine, others } = await window.srcaFieldQueue.myEntries();
-    // Unsent first (they need attention), then newest.
+    // Unsent first, then newest.
     const order = { failed: 0, saved: 1, syncing: 2, synced: 3 };
     mine.sort((a, b) => (order[a.status] - order[b.status]) || b.updated_at.localeCompare(a.updated_at));
     const list = $('phone-list');
@@ -65,11 +60,12 @@
       const bd = badge(rec);
       list.append(card({
         title: `${rec.display.type}: ${rec.display.project}`,
-        meta: `${day(rec.payload.entry_date)} · saved ${new Date(rec.updated_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+        meta: `${day(rec.payload.entry_date)} · saved ${new Date(rec.updated_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+          + (rec.payload.photo || rec.photo_saved ? ' · Photo included' : ''),
         badgeCls: bd.cls,
         badgeText: bd.text,
         detail: rec.status === 'failed' ? rec.last_error : null,
-        // Anything not mid-send can be edited; same UUID, newer time.
+        // Anything not mid-send can be edited (same UUID, newer time).
         editHref: rec.status === 'syncing' ? null : `/field/new?id=${encodeURIComponent(rec.entry_id)}`,
       }));
     });
@@ -79,8 +75,7 @@
     note.textContent = `${others} ${others === 1 ? 'entry belongs' : 'entries belong'} to another staff account on this phone. They send when that person signs in.`;
   }
 
-  // Server view: what reviewers decided. Live only; offline it says so instead of
-  // showing a stale copy.
+  // Server view of reviewer decisions. Live only; offline it says so instead of showing a stale copy.
   const reviewText = { pending: 'Sent', approved: 'Sent', rejected: 'Needs a fix' };
   const reviewCls = { pending: 'synced', approved: 'synced', rejected: 'fix' };
   async function renderReview() {
@@ -107,7 +102,7 @@
 
   async function start() {
     await window.srcaFieldQueue.ready;
-    // Arrived from the form: say what happened to THAT entry.
+    // Arrived from the form: say what happened to that entry.
     const savedId = new URLSearchParams(window.location.search).get('saved');
     if (savedId) {
       const rec = await window.srcaFieldQueue.getEntry(savedId);
@@ -117,13 +112,13 @@
         : 'Entry saved on this phone. It will send itself when there is signal.';
       banner.hidden = false;
       banner.focus();
-      // Drop ?saved= so a reload does not repeat the message.
+      // Drop ?saved= so a reload doesn't repeat the message.
       history.replaceState(null, '', '/field');
     }
     let lastStatuses = '';
     window.addEventListener('srca:queue', async () => {
       await renderPhone();
-      // Refresh the server list only when something was actually sent.
+      // Refresh the server list only when something was sent.
       const { mine } = await window.srcaFieldQueue.myEntries();
       const statuses = mine.map((r) => r.status).join();
       if (statuses !== lastStatuses && mine.some((r) => r.status === 'synced')) renderReview();

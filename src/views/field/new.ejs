@@ -1,15 +1,6 @@
-<%#
-  Field entry form. One column, large touch targets, labels above inputs, and every
-  message written next to the field it is about (plus a summary at the top on submit).
-
-  The form needs JavaScript (GPS, saving to the phone's queue, the fetch() sync), so it
-  is handled by /js/field-form.js, never by a normal form POST; <noscript> says so.
-  Offline-first: "Save entry" writes to the phone (IndexedDB) first and then tries to
-  send. With ?id=<uuid> the same form edits a saved entry (same UUID, newer time).
-  This HTML holds no personal data or CSRF token, so the service worker may cache it.
-  Metric fieldsets carry data-metric so the script shows only the ones the chosen entry
-  type allows (rules come from the server in #field-rules, the same rules it validates).
-%>
+<%# Field entry form: one column, large touch targets, messages next to each field. It needs JavaScript (GPS, saving to the phone, fetch sync), handled by /js/field-form.js.
+  "Save entry" writes to the phone first, then tries to send; ?id=<uuid> edits a saved entry. No personal data or CSRF token in the HTML, so the service worker may cache it.
+  data-metric lets the script show only the metrics the chosen type allows (rules from #field-rules). %>
 <%- include('_status') %>
 
 <main id="main" class="app-main" tabindex="-1">
@@ -80,13 +71,23 @@
         <p class="form-field__error" id="metrics-error" hidden></p>
       </fieldset>
 
-      <%# Consent: shown only for a story. One row per person; the script adds rows. %>
-      <fieldset class="form-group" id="consent" hidden aria-describedby="consents-error">
-        <legend class="form-field__label">People in the story <span class="req">required</span></legend>
-        <p class="form-group__hint">Add everyone named or shown. Ask each person (or a child's parent or guardian) before you send.</p>
+      <fieldset class="form-group" id="consent" aria-describedby="consents-error">
+        <legend class="form-field__label">Consent <span class="req" id="story-consent-req" hidden>required for a story</span></legend>
+        <p class="form-group__hint">Add everyone in the photo or story. For a child, record the parent or guardian who agreed.</p>
         <ol class="consent-list" id="consent-list"></ol>
         <button class="btn btn--secondary" type="button" id="consent-add">Add a person</button>
         <p class="form-field__error" id="consents-error" hidden></p>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend class="form-field__label">Field photo</legend>
+        <label class="form-field__label" for="photo">Take or choose one photo</label>
+        <input class="form-field__input field-photo__input" type="file" id="photo" accept="image/*"
+               capture="environment" disabled aria-describedby="photo-status photo-error">
+        <p class="form-group__hint" id="photo-status" role="status">Record photo consent above to enable capture.</p>
+        <img class="field-photo__preview" id="photo-preview" alt="Selected field photo" hidden>
+        <button class="btn btn--text" type="button" id="photo-remove" hidden>Remove photo</button>
+        <p class="form-field__error" id="photo-error" hidden></p>
       </fieldset>
 
       <div class="form-field">

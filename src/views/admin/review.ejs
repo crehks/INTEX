@@ -1,11 +1,5 @@
-<%#
-  Review queue: every pending field entry (Q10), oldest first, with its numbers, note,
-  GPS and consent, and the two decisions a reviewer makes. No JavaScript: approve and
-  return are ordinary form POSTs with the session's CSRF token, and "Return" opens with
-  <details> so its note box only takes space when it is needed.
-  An entry the reviewer recorded themself shows a note instead of the buttons (the
-  database CHECK would refuse it anyway; routes/admin.js turns that into a message).
-%>
+<%# Review queue: pending field entries, oldest first, with numbers, note, GPS and consent, and the approve/return decisions (plain form POSTs, no JavaScript).
+  An entry the reviewer recorded themself shows a note instead of buttons (the database would refuse it anyway). %>
 <%
   const honiara = { timeZone: 'Pacific/Guadalcanal' };
   const when = (d) => new Date(d).toLocaleString('en-GB', { ...honiara, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -20,7 +14,9 @@
     <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
   <% } %>
 
-  <% if (typeof dbDown !== 'undefined' && dbDown) { %>
+  <% if (currentUser.isTest) { %>
+    <div class="notice" role="status"><p>Sign in with a staff account to see field entries and photos.</p></div>
+  <% } else if (typeof dbDown !== 'undefined' && dbDown) { %>
     <div class="notice" role="status">
       <p class="notice__title">No data yet</p>
       <p><%= dbDown %></p>
@@ -36,6 +32,12 @@
       <% queue.forEach((e) => { const own = e.recorded_by_id === currentUser.user_id; %>
         <li class="review-card" id="entry-<%= e.entry_id %>">
           <h2 class="review-card__title"><%= e.type %>: <%= e.project %></h2>
+          <% if (e.prior) { %>
+            <p class="review-card__edited" role="note"><strong>Edited after earlier review.</strong>
+              <%= e.prior.action === 'approve' ? 'This entry was approved' : 'This entry was returned' %> on
+              <%= new Date(e.prior.occurred_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Pacific/Guadalcanal' }) %>,
+              then the field worker changed it. Check the numbers again.<%= e.prior.action === 'approve' ? ' It is not counted publicly until you approve it again.' : '' %></p>
+          <% } %>
           <dl class="review-card__facts">
             <div><dt>Recorded by</dt><dd><%= e.recorded_by %><%= own ? ' (you)' : '' %></dd></div>
             <div><dt>Date of visit</dt><dd><%= day(e.entry_date) %></dd></div>
@@ -55,6 +57,14 @@
 
           <h3 class="review-card__sub">Note</h3>
           <p class="review-card__note"><%= e.note || 'No note.' %></p>
+
+          <% if (e.photos.length) { %>
+            <h3 class="review-card__sub">Photo</h3>
+            <% e.photos.forEach((photo) => { %>
+              <img class="review-card__photo" src="/admin/review/photos/<%= photo.photo_id %>.jpg"
+                   alt="<%= photo.alt_text %>" loading="lazy">
+            <% }) %>
+          <% } %>
 
           <% if (e.consents.length || e.type === 'Story') { %>
             <h3 class="review-card__sub">Consent</h3>

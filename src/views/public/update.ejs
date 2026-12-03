@@ -1,0 +1,13 @@
+<%# One published update. The body is shown with the escaping tag, so anything that looks like web code prints as typed and never runs. Blank lines become paragraphs; no HTML is built from the text. %>
+<%
+  const date = (d) => new Date(d).toLocaleDateString('en-GB', { timeZone: 'Pacific/Guadalcanal', day: 'numeric', month: 'long', year: 'numeric' });
+  const paragraphs = item.body.replace(/\r\n/g, '\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+%>
+<article class="wrap page update">
+  <p class="page__back"><a href="/updates">&larr; All updates</a></p>
+  <p class="updates__meta"><%= typeWords[item.content_type] || 'Update' %> &middot; <time datetime="<%= new Date(item.published_at).toISOString() %>"><%= date(item.published_at) %></time></p>
+  <h1><%= item.title %></h1>
+  <div class="prose">
+    <% paragraphs.forEach((p) => { %><p><%= p %></p><% }) %>
+  </div>
+</article>

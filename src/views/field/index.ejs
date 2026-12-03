@@ -1,15 +1,5 @@
-<%#
-  Field app home. This HTML holds no personal data (the service worker keeps a copy so
-  it opens with no signal); field-home.js fills the lists.
-
-  Design overhaul 2026-12-01 (team notes): the app is opened to record an entry, so
-  "Record an entry" is the first and biggest thing on the screen. Then the entries on
-  this phone (unsent ones first, so the worker sees at once what still needs signal),
-  then the entries that reached the office. Statuses a field worker needs are plain:
-  Sent / Waiting to send / Needs a fix. Whether the office has reviewed a sent entry is
-  office business, so it is not shown, except a returned entry, which needs a fix.
-  Element ids are the hooks field-home.js uses; keep them.
-%>
+<%# Field app home. This HTML holds no personal data (the service worker caches it for offline); field-home.js fills the lists.
+  "Record an entry" comes first, then entries on this phone (unsent first), then entries that reached the office. Element ids are hooks for field-home.js; keep them. %>
 <%- include('_status') %>
 
 <main id="main" class="app-main" tabindex="-1">
