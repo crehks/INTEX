@@ -22,6 +22,22 @@ const useMailStub = env.MAIL_STUB === undefined || env.MAIL_STUB.trim() === ''
   ? useStubs
   : env.MAIL_STUB.trim() === 'true';
 
+// AI (inquiry triage + draft replies) has its own switch, like email. AI_STUB=false
+// calls the real service (needs LLM_API_KEY). Unset, it follows USE_STUBS, so the live
+// site keeps AI off until someone deliberately sets AI_STUB=false.
+const useAiStub = env.AI_STUB === undefined || env.AI_STUB.trim() === ''
+  ? useStubs
+  : env.AI_STUB.trim() === 'true';
+
+// Which model service the AI assistant calls: "gemini" (Google AI Studio / Gemini API, the
+// default) or "anthropic". Only the request/response shape in integrations/ai.js differs.
+const aiProvider = (env.AI_PROVIDER || '').trim().toLowerCase() || 'gemini';
+if (!['gemini', 'anthropic'].includes(aiProvider)) {
+  console.error('[config] AI_PROVIDER must be "gemini" or "anthropic".');
+  process.exit(1);
+}
+const aiModel = (env.AI_MODEL || '').trim() || (aiProvider === 'gemini' ? 'gemini-3.5-flash-lite' : 'claude-haiku-5-5');
+
 // Parse application database credentials supplied by AWS Secrets Manager.
 // Elastic Beanstalk resolves DB_CREDENTIALS before starting the application.
 // The application receives the complete JSON secret as an environment variable.
@@ -126,6 +142,7 @@ module.exports = {
   publicBaseUrl: env.PUBLIC_BASE_URL,
   useStubs,
   useMailStub,
+  useAiStub,
 
   db: {
     host: env.DB_HOST,
@@ -168,9 +185,20 @@ module.exports = {
     encKey: env.MFA_ENC_KEY
   },
 
-  // Optional: the AI assistant is a "Could"; a blank key means
-  // the stub/fallback is used.
+  // Optional: AI inquiry triage and draft replies (a "Should"). Off (staff see "AI
+  // unavailable" and work by hand) unless AI_STUB=false AND a key is set. The key comes
+  // from Secrets Manager on AWS; .trim() because a pasted secret can carry a newline.
+  // dailyCap is the most model calls in any 24 hours: it bounds spend, because nothing
+  // else does (per-IP limits are per instance and a botnet changes IPs).
   ai: {
-    apiKey: env.LLM_API_KEY || null
+    provider: aiProvider,
+    apiKey: (env.LLM_API_KEY || '').trim() || null,
+    model: aiModel,
+    apiUrl: (env.AI_API_URL || '').trim() || (aiProvider === 'gemini'
+      ? `https://generativelanguage.googleapis.com/v1beta/models/${aiModel}:generateContent`
+      : 'https://api.anthropic.com/v1/messages'),
+    apiVersion: (env.AI_API_VERSION || '').trim() || '2023-06-01', // Anthropic only
+    dailyCap: Math.max(1, Math.min(1000, Number(env.AI_DAILY_CAP) || 40)),
+    timeoutMs: Math.max(1000, Math.min(60000, Number(env.AI_TIMEOUT_MS) || 15000)),
   },
 };
