@@ -25,6 +25,9 @@ const session = require('express-session');
 const config = require('../config');
 const fieldOwnerCookie = 'srca.fieldOwner';
 const fieldCookieOptions = (req) => ({ path: '/field', sameSite: 'lax', secure: req.secure });
+// The hint outlives the 8 h session on purpose: a field worker can be out of signal for
+// days, and photo drafts must stay visible to their owner meanwhile. It authorizes nothing.
+const FIELD_OWNER_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
 module.exports = session({
   name: 'srca.sid',
@@ -42,12 +45,13 @@ module.exports = session({
   },
 });
 
-// An offline UI hint for this browser profile. The signed session still authorizes
-// all server requests. Match its expiration and clear the hint on account changes.
+// An offline UI hint for this browser profile (14 days, renewed at every sign-in). The
+// signed session (8 h, unchanged) still authorizes all server requests and sync. The
+// hint is cleared on sign-out; a different account signing in replaces it.
 module.exports.setFieldOwner = (req, res, userId) => {
   res.cookie(fieldOwnerCookie, String(userId), {
     ...fieldCookieOptions(req),
-    expires: req.session.cookie.expires,
+    maxAge: FIELD_OWNER_MAX_AGE_MS,
   });
 };
 

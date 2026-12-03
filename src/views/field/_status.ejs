@@ -23,6 +23,8 @@
     <span class="status-bar__net"><span class="status-bar__dot" aria-hidden="true"></span><span id="net-text">Checking…</span></span>
     <span class="status-bar__queue" id="queue-text">Loading entries…</span>
     <span class="status-bar__last" id="last-sync"></span>
+    <%# Shown while offline or after a 401: the reassurance line for a long gap without signal. %>
+    <span class="status-bar__safe" id="safe-line" hidden>Your entries are safe on this phone. Sign in when you have signal to send them.</span>
   </p>
   <button class="status-bar__sync" type="button" id="sync-now">Send now</button>
 </div>

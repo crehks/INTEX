@@ -145,6 +145,8 @@ a { color: var(--color-link); text-underline-offset: 0.2em; }
 .status-bar__net { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--font-weight-bold); }
 .status-bar__queue { padding-left: calc(0.7rem + var(--space-2)); }
 .status-bar__last { display: none; }
+.status-bar__safe { padding-left: calc(0.7rem + var(--space-2)); margin-top: var(--space-1); }
+.status-bar__safe[hidden] { display: none; }
 .status-bar__dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--color-success); flex: none; }
 /* Offline: hollow square instead of a filled circle, so the state differs by shape too. */
 .status-bar[data-state="offline"] .status-bar__dot { border-radius: 0; background: transparent; border: 2px solid var(--color-danger); }

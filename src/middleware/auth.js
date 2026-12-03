@@ -7,7 +7,6 @@
 //   admin  (3) = editor + CSV export and user management
 const queries = require('../db');
 const testAccounts = require('../testAccounts');
-const { clearFieldOwner } = require('./session');
 
 const ROLE_RANK = { viewer: 1, editor: 2, admin: 3 };
 
@@ -84,7 +83,8 @@ async function requireLogin(req, res, next) {
 
   // JSON callers (the field app's sync and token endpoints) get a status code, not an
   // HTML redirect. originalUrl, because inside router.use('/field') req.path loses "/field".
-  if (req.baseUrl === '/field') clearFieldOwner(req, res);
+  // The owner hint is NOT cleared here: an expired session is not an account change, and
+  // the owner's photo drafts must stay visible until they sign in again (or someone else does).
   if (req.is('application/json') || req.originalUrl.startsWith('/field/api/')) return res.status(401).json({ status: 'signed_out' });
   const back = encodeURIComponent(safeReturnPath(req.originalUrl));
   return res.redirect(`/admin/login?next=${back}`);

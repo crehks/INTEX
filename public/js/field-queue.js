@@ -14,6 +14,8 @@
 // entries whose retry time has come, and when the person taps "Sync now".
 // One entry at a time, oldest first, so a slow connection is not flooded.
 //
+// A 401 from the server never deletes anything; it only shows the sign-in line.
+//
 // Also: registers the service worker (offline pages) and drives the status bar.
 // IndexedDB, the service worker and the online/offline events are not from IS 403 class
 // code; Cameron approved them on 2026-12-01 (CLASS_SCOPE.md).
@@ -292,7 +294,10 @@
       : `${waiting.length} waiting${needsFix ? ` (${needsFix} need${needsFix === 1 ? 's' : ''} a fix)` : ''}`;
     $('last-sync').textContent = timeAgo(await getMeta('lastSyncAt'));
     $('sync-now').disabled = Boolean(running);
-    $('login-needed').hidden = !(await getMeta('needsLogin'));
+    const needsLogin = Boolean(await getMeta('needsLogin'));
+    $('login-needed').hidden = !needsLogin;
+    // Offline or a 401: the plain reassurance line in the status bar.
+    if ($('safe-line')) $('safe-line').hidden = online && !needsLogin;
   }
 
   // ---------------- Start-up ----------------
