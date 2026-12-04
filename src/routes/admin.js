@@ -1125,6 +1125,36 @@ router.post('/admin/partners/:id', requireRole(ACCESS.partnerManagement), refuse
   }
 });
 
+// Delete a partner for good (admin only, after a confirmation page). Hiding is the reversible option.
+router.get('/admin/partners/:id/delete', requireRole(ACCESS.partnerManagement), async (req, res, next) => {
+  if (!PARTNER_ID_PATTERN.test(req.params.id)) return next('route');
+  try {
+    const [partner] = await queries.run('app-partner-one', [req.params.id]);
+    if (!partner) {
+      setFlash(req, 'error', 'That partner is no longer on the list.');
+      return res.redirect('/admin/partners');
+    }
+    return res.render('admin/partner-delete', { layout: 'layouts/admin', title: `Delete ${partner.name}`, partner });
+  } catch (err) { return next(err); }
+});
+
+router.post('/admin/partners/:id/delete', requireRole(ACCESS.partnerManagement), refuseTestTo(() => '/admin/partners', 'delete a public partner'), async (req, res, next) => {
+  if (!PARTNER_ID_PATTERN.test(req.params.id)) return next('route');
+  try {
+    if (req.body.confirm !== 'yes') {
+      setFlash(req, 'error', 'Confirm the delete on the confirmation page. Nothing was deleted.');
+      return res.redirect(`/admin/partners/${req.params.id}/delete`);
+    }
+    const deleted = await queries.withTransaction(async (client) => {
+      const { rows } = await queries.runOn(client, 'app-partner-delete', [req.params.id]);
+      if (rows.length) await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'public_partner_delete', 'public_partner', String(req.params.id), 'Partner deleted from public list']);
+      return rows.length > 0;
+    });
+    setFlash(req, deleted ? 'ok' : 'error', deleted ? 'Partner deleted.' : 'That partner was already gone. Nothing was changed.');
+    return res.redirect('/admin/partners');
+  } catch (err) { return next(err); }
+});
+
 // Publish a draft: archive the live version and make this one live, in one transaction.
 router.post('/admin/updates/:id/publish', requireRole(ACCESS.content), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'publish'), loadItem, async (req, res, next) => {
   try {

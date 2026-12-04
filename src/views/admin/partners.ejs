@@ -1,4 +1,4 @@
-<%# Admin-only public partner roster. Partners are hidden rather than deleted so ordering can be restored later. %>
+<%# Admin-only public partner roster. Hide a partner to keep it saved, or delete it for good from its card. %>
 <%
   const noDb = typeof dbDown !== 'undefined' && dbDown;
   const needsSetup = typeof setupNeeded !== 'undefined' && setupNeeded;
@@ -9,7 +9,7 @@
 <div class="staff-page staff-page--wide">
   <div class="staff-page__head">
     <h1>Public partners</h1>
-    <p class="staff-page__intro">Manage the names shown on the About page. Add a short relationship only when its wording is confirmed. Hidden partners stay saved and can be restored later.</p>
+    <p class="staff-page__intro">Manage the names shown on the About page. Add a short relationship only when its wording is confirmed. Hidden partners stay saved and can be restored later; Delete removes one for good.</p>
   </div>
 
   <% if (flash) { %>
@@ -83,6 +83,7 @@
                 </div>
                 <label class="partner-admin__check"><input type="checkbox" name="is_public"<%= rowPublic ? ' checked' : '' %>> Show publicly</label>
                 <button class="button button--quiet" type="submit">Save changes</button>
+                <a class="button button--quiet" href="/admin/partners/<%= partner.partner_id %>/delete">Delete&hellip;</a>
               </div>
             </form>
           <% }) %>

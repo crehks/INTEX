@@ -105,6 +105,7 @@ GRANT INSERT ON content_item, content_version TO srca_web;                  -- a
 GRANT UPDATE (home_featured_order) ON content_item TO srca_web; -- app-content-home-feature
 GRANT INSERT ON public_partner TO srca_web; -- app-partner-insert (admin-only route)
 GRANT UPDATE (name, relationship, sort_order, is_public, updated_at) ON public_partner TO srca_web; -- app-partner-update (admin-only route)
+GRANT DELETE ON public_partner TO srca_web; -- app-partner-delete (admin-only route, confirmed)
 GRANT UPDATE (status, published_by, published_at) ON content_version TO srca_web; -- publish / archive / unpublish only; title and body are never rewritten
 
 -- AI triage and draft replies (feature/ai-triage, 2026-12-02). [extra, not from class]: the

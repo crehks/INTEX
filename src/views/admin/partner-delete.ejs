@@ -1,0 +1,15 @@
+<%# Confirm page for permanently deleting a public partner (admin only). Hiding keeps the row; deleting removes it. %>
+<div class="staff-page">
+  <p class="staff-page__back"><a href="/admin/partners">&larr; Back to public partners</a></p>
+  <div class="staff-page__head">
+    <h1>Delete <%= partner.name %> for good?</h1>
+  </div>
+
+  <p>This permanently removes <strong><%= partner.name %></strong> from the partner list and from the About page. It cannot be undone. The deletion is recorded in the audit log. To keep the partner saved but off the site, hide it instead.</p>
+  <form method="post" action="/admin/partners/<%= partner.partner_id %>/delete">
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="confirm" value="yes">
+    <button class="button" type="submit">Yes, delete for good</button>
+    <a class="button button--quiet" href="/admin/partners">Cancel</a>
+  </form>
+</div>
