@@ -78,11 +78,30 @@ body.admin--signed-in { display: block; background: var(--sea-mist); }
 
 /* ================= Staff page content ================= */
 .staff-page { padding: var(--space-6) var(--gutter) var(--space-8); max-width: 64rem; }
+.staff-page--wide { max-width: 88rem; }
 .staff-page h1 { font-size: var(--text-3xl); }
 .staff-page__intro { margin-top: var(--space-3); max-width: 46rem; font-size: var(--text-lg); color: var(--color-ink-muted); }
 .staff-page__back { margin-top: var(--space-5); }
 .staff-page__head { margin-bottom: var(--space-7); }
 .staff-section-title { margin-bottom: var(--space-4); font-size: var(--text-xl); }
+.partner-admin__add { padding: var(--space-5); border-radius: var(--radius-lg); background: var(--sea-foam); }
+.partner-admin__form { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(8rem, .55fr); gap: var(--space-4); align-items: end; }
+.partner-admin__check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap-min); font-size: var(--text-sm); }
+.partner-admin__check input { width: 1.1rem; height: 1.1rem; accent-color: var(--sea-teal); }
+.partner-admin__submit { grid-column: 1 / -1; }
+.partner-admin__list { margin-top: var(--space-7); }
+.partner-admin__list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-5); margin-bottom: var(--space-4); }
+.partner-admin__list-head p { color: var(--color-ink-muted); font-size: var(--text-sm); }
+.partner-admin__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); }
+.partner-admin__card { display: grid; align-content: start; gap: var(--space-3); min-width: 0; padding: var(--space-5); border-radius: var(--radius-lg); background: var(--sea-paper); box-shadow: var(--shadow-card, 0 2px 12px rgb(24 32 32 / 7%)); }
+.partner-admin__card-head { display: flex; align-items: start; justify-content: space-between; gap: var(--space-3); }
+.partner-admin__card-head h3 { font-size: var(--text-lg); }
+.partner-admin__state { flex: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--sea-foam); color: var(--sea-teal); font-size: var(--text-xs); font-weight: var(--font-weight-bold); }
+.partner-admin__card-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.partner-admin__card-controls .field { flex: 0 0 8rem; }
+.partner-admin__card-controls .button { margin-left: auto; }
+.field__optional { color: var(--color-ink-muted); font-size: var(--text-xs); font-weight: var(--font-weight-regular); }
+@media (max-width: 42rem) { .partner-admin__form { grid-template-columns: minmax(0, 1fr); } .partner-admin__card-controls .button { margin-left: 0; } }
 @media (min-width: 64rem) { .staff-page { padding: var(--space-7) var(--space-7) var(--space-9); } }
 
 /* ================= Dashboard: notifications, highest priority first ================= */

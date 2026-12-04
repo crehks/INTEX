@@ -2,6 +2,8 @@
 
 Planned files, written in later steps: `admin-guide.md` (KR2: publish, approve, export without developer help), `runbook.md` (deploy, environment properties, backup and restore), `handoff.md`.
 
+The homepage story ordering feature needs `db/migrations/2026-12-03-home-featured-stories.sql`, and the admin-managed public partner list needs `db/migrations/2026-12-03-public-partners.sql`, applied by the database owner before deploying their code. Re-run `db/app-role.sql` afterwards. The story migration adds no story, photo or consent data; the partner migration seeds the currently approved partner names and relationships.
+
 ## Signing in locally without a database
 
 Step-by-step for the three local-only test accounts (`test.admin`, `test.editor`, `test.field` `@srca.test`): `docs/localloginguide.md`.
@@ -50,6 +52,7 @@ Defined in `db/app-role.sql` only. Since 2026-12-01 the IS 402 schema file `db/s
 | contact | SELECT, INSERT, UPDATE | Q6 (upsert), Q7, Q8, Q16 |
 | field_entry | SELECT, INSERT, UPDATE | Q9 (sync), Q11 (approve), reads in Q1/Q2/Q4/Q8/Q10/Q15 |
 | consent | SELECT, INSERT, UPDATE | Q12 (withdraw), Q4, review queue; field sync inserts story consent (never deletes) |
+| public_partner | SELECT, INSERT, UPDATE | Public About roster and admin partner editor; public display is read-only and admin routes enforce the role |
 | audit_log | INSERT only | Q11, Q16 (append-only; the app cannot read or change it) |
 | sequences `contact_contact_id_seq`, `audit_log_audit_id_seq` | USAGE | Q6, Q11, Q16 |
 

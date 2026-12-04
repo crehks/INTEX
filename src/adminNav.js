@@ -8,6 +8,7 @@ module.exports = [
   { group: 'Daily work', href: '/admin/inquiries', label: 'Inquiries', minRole: ACCESS.inquiries, built: true, badge: 'overdueInquiries', badgeTone: 'late' },
   { group: 'Daily work', href: '/admin/crm', label: 'Lite CRM', minRole: ACCESS.crm, built: true },
   { group: 'Public site', href: '/admin/updates', label: 'Updates and results', minRole: ACCESS.content, built: true },
+  { group: 'Public site', href: '/admin/partners', label: 'Public partners', minRole: ACCESS.partnerManagement, built: true },
   { group: 'Public site', href: '/admin/photos', label: 'Photos and consent', minRole: ACCESS.photosConsent, built: true },
   { group: 'Admin only', href: '/admin/export', label: 'CRM export', minRole: ACCESS.crmExport, built: true },
   { group: 'Admin only', href: '/admin/users', label: 'Staff accounts', minRole: ACCESS.staffAccounts, built: true },

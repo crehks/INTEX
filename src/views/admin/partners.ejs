@@ -1,0 +1,93 @@
+<%# Admin-only public partner roster. Partners are hidden rather than deleted so ordering can be restored later. %>
+<%
+  const noDb = typeof dbDown !== 'undefined' && dbDown;
+  const needsSetup = typeof setupNeeded !== 'undefined' && setupNeeded;
+  const addValues = values || { name: '', relationship: '', sort_order: '' };
+  const addErrors = errors || {};
+  const errorText = (field, rowErrors) => (rowErrors && rowErrors[field]) || '';
+%>
+<div class="staff-page staff-page--wide">
+  <div class="staff-page__head">
+    <h1>Public partners</h1>
+    <p class="staff-page__intro">Manage the names shown on the About page. Add a short relationship only when its wording is confirmed. Hidden partners stay saved and can be restored later.</p>
+  </div>
+
+  <% if (flash) { %>
+    <p class="form-message form-message--<%= flash.kind === 'ok' ? 'ok' : 'error' %>" role="<%= flash.kind === 'ok' ? 'status' : 'alert' %>"><%= flash.message %></p>
+  <% } %>
+
+  <% if (needsSetup) { %>
+    <div class="notice" role="status"><p class="notice__title">Partner list needs setup</p><p>Ask the database owner to apply <code>db/migrations/2026-12-03-public-partners.sql</code>, then re-run <code>db/app-role.sql</code>.</p></div>
+  <% } else if (noDb) { %>
+    <div class="notice" role="status"><p class="notice__title">Partner list unavailable</p><p><%= dbDown %></p></div>
+  <% } else { %>
+    <section class="partner-admin__add" aria-labelledby="partner-add-title">
+      <h2 id="partner-add-title" class="staff-section-title">Add a partner</h2>
+      <form method="post" action="/admin/partners" class="form-grid partner-admin__form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <div class="field">
+          <label for="partner-new-name">Partner name</label>
+          <input id="partner-new-name" name="name" maxlength="160" required value="<%= addValues.name %>"<%= addErrors.name ? ' aria-invalid="true" aria-describedby="partner-new-name-error"' : '' %>>
+          <% if (addErrors.name) { %><p class="field__error" id="partner-new-name-error"><%= addErrors.name %></p><% } %>
+        </div>
+        <div class="field">
+          <label for="partner-new-relationship">Relationship <span class="field__optional">(optional)</span></label>
+          <input id="partner-new-relationship" name="relationship" maxlength="180" value="<%= addValues.relationship %>"<%= addErrors.relationship ? ' aria-invalid="true" aria-describedby="partner-new-relationship-error"' : '' %>>
+          <% if (addErrors.relationship) { %><p class="field__error" id="partner-new-relationship-error"><%= addErrors.relationship %></p><% } %>
+        </div>
+        <div class="field partner-admin__order">
+          <label for="partner-new-order">Display order</label>
+          <input id="partner-new-order" name="sort_order" type="number" min="1" max="9999" required value="<%= addValues.sort_order %>"<%= addErrors.sort_order ? ' aria-invalid="true" aria-describedby="partner-new-order-error"' : '' %>>
+          <% if (addErrors.sort_order) { %><p class="field__error" id="partner-new-order-error"><%= addErrors.sort_order %></p><% } %>
+        </div>
+        <label class="partner-admin__check"><input type="checkbox" name="is_public" checked> Show on the public About page</label>
+        <div class="partner-admin__submit"><button class="button" type="submit">Add partner</button></div>
+      </form>
+    </section>
+
+    <section class="partner-admin__list" aria-labelledby="partner-list-title">
+      <div class="partner-admin__list-head">
+        <h2 id="partner-list-title" class="staff-section-title">Current list</h2>
+        <p>Change display order to rearrange the compact partner cards on the About page.</p>
+      </div>
+      <% if (!partners.length) { %>
+        <div class="notice" role="note"><p class="notice__title">No partners yet</p><p>Add the first confirmed partner above.</p></div>
+      <% } else { %>
+        <div class="partner-admin__grid">
+          <% partners.forEach((partner) => {
+            const invalid = Number(invalidPartnerId) === Number(partner.partner_id);
+            const rowErrors = invalid && invalidValues ? invalidValues.errors : {};
+            const rowName = invalid ? invalidValues.name : partner.name;
+            const rowRelationship = invalid ? (invalidValues.relationship || '') : (partner.relationship || '');
+            const rowOrder = invalid ? String(invalidValues.sortOrder) : String(partner.sort_order);
+            const rowPublic = invalid ? invalidValues.isPublic : partner.is_public;
+          %>
+            <form method="post" action="/admin/partners/<%= partner.partner_id %>" class="partner-admin__card">
+              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+              <div class="partner-admin__card-head"><h3><%= partner.name %></h3><span class="partner-admin__state"><%= partner.is_public ? 'Public' : 'Hidden' %></span></div>
+              <div class="field">
+                <label for="partner-<%= partner.partner_id %>-name">Partner name</label>
+                <input id="partner-<%= partner.partner_id %>-name" name="name" maxlength="160" required value="<%= rowName %>"<%= rowErrors.name ? ' aria-invalid="true" aria-describedby="partner-' + partner.partner_id + '-name-error"' : '' %>>
+                <% if (rowErrors.name) { %><p class="field__error" id="partner-<%= partner.partner_id %>-name-error"><%= rowErrors.name %></p><% } %>
+              </div>
+              <div class="field">
+                <label for="partner-<%= partner.partner_id %>-relationship">Relationship <span class="field__optional">(optional)</span></label>
+                <input id="partner-<%= partner.partner_id %>-relationship" name="relationship" maxlength="180" value="<%= rowRelationship %>"<%= rowErrors.relationship ? ' aria-invalid="true" aria-describedby="partner-' + partner.partner_id + '-relationship-error"' : '' %>>
+                <% if (rowErrors.relationship) { %><p class="field__error" id="partner-<%= partner.partner_id %>-relationship-error"><%= rowErrors.relationship %></p><% } %>
+              </div>
+              <div class="partner-admin__card-controls">
+                <div class="field partner-admin__order">
+                  <label for="partner-<%= partner.partner_id %>-order">Display order</label>
+                  <input id="partner-<%= partner.partner_id %>-order" name="sort_order" type="number" min="1" max="9999" required value="<%= rowOrder %>"<%= rowErrors.sort_order ? ' aria-invalid="true" aria-describedby="partner-' + partner.partner_id + '-order-error"' : '' %>>
+                  <% if (rowErrors.sort_order) { %><p class="field__error" id="partner-<%= partner.partner_id %>-order-error"><%= rowErrors.sort_order %></p><% } %>
+                </div>
+                <label class="partner-admin__check"><input type="checkbox" name="is_public"<%= rowPublic ? ' checked' : '' %>> Show publicly</label>
+                <button class="button button--quiet" type="submit">Save changes</button>
+              </div>
+            </form>
+          <% }) %>
+        </div>
+      <% } %>
+    </section>
+  <% } %>
+</div>

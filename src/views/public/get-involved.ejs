@@ -25,7 +25,7 @@
           <%- include('../partials/photo', { p: path.photo, sizes: '(min-width: 64rem) 28vw, (min-width: 48rem) 50vw, 100vw', cls: 'path__photo' }) %>
           <h3 class="path__title"><%= path.title %></h3>
           <p class="path__lead"><% if (path.key === 'donors') { %>Interested in giving? Talk with our team about supporting a student’s school year, clean-water stations or home repairs. We’ll explain how giving works and answer your questions.<% } else if (path.key === 'universities') { %>Could your university support students through BYU Pathway, share research or skills, or help in another way? We’d be glad to talk through what fits.<% } else { %>Could your business share skills, supplies like tanks, tools or materials, or help hire or train local crews? Talk with us about what might fit, including future job-creation ideas.<% } %></p>
-          <a class="button" href="/get-involved?type=<%= path.type %>#inquiry">Talk with our team</a>
+          <a class="button" href="/get-involved?type=<%= path.type %>#inquiry"><%= path.cta %></a>
         </li>
       <% }) %>
     </ul>
@@ -42,7 +42,7 @@
 
 <div class="involve-contact" id="contact">
   <svg class="involve-contact__wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 73 C205 40 395 22 610 45 C830 68 1020 102 1200 78 C1305 64 1380 43 1440 36 L1440 120 L0 120Z" fill="#182020"/>
+    <path d="M0 73 C205 40 395 22 610 45 C830 68 1020 102 1200 78 C1305 64 1380 43 1440 36 L1440 120 L0 120Z" fill="#f1f6f5"/>
   </svg>
   <section class="involve-contact-heading" aria-labelledby="team-contact-title">
     <div class="wrap involve-contact-heading__inner">

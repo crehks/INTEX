@@ -7,7 +7,7 @@ module.exports = [
   { href: '/businesses', label: 'Businesses', built: false },
   { href: '/impact-map', label: 'Impact map', built: false },
   { href: '/contact', label: 'Contact', built: true, footerOnly: true },
-  { href: '/accountability', label: 'Where the money goes', built: true, footerOnly: true },
+  { href: '/accountability', label: 'Funding and accountability', built: true, footerOnly: true },
   { href: '/privacy', label: 'Privacy', built: true, footerOnly: true },
   { href: '/get-involved', label: 'Get involved', built: true, isAction: true },
 ];

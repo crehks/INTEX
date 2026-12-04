@@ -933,6 +933,7 @@ router.get('/admin/updates/:id', requireRole(ACCESS.content), loadItem, async (r
     res.render('admin/update-edit', {
       layout: 'layouts/admin', title: newest.title || item.slug,
       item, versions, live, newest, visible, values: null, errors: {}, flash: takeFlash(req),
+      canFeatureHomeStories: hasRole(req.user, ACCESS.homeStoryFeature),
     });
   } catch (err) { next(err); }
 });
@@ -949,6 +950,7 @@ router.post('/admin/updates/:id', requireRole(ACCESS.content), refuseTestTo((req
       return res.status(400).render('admin/update-edit', {
         layout: 'layouts/admin', title: versions[0].title || item.slug,
         item, versions, live, newest: versions[0], visible, values: { title, body: text }, errors, flash: null,
+        canFeatureHomeStories: hasRole(req.user, ACCESS.homeStoryFeature),
       });
     }
     try {
@@ -963,6 +965,119 @@ router.post('/admin/updates/:id', requireRole(ACCESS.content), refuseTestTo((req
     }
     return res.redirect(itemPath(item));
   } catch (err) {
+    return next(err);
+  }
+});
+
+// Feature/order a field-linked story for the homepage. Changing to an occupied
+// position swaps the two stories; clearing the position removes it from the curated set.
+router.post('/admin/updates/:id/home-feature', requireRole(ACCESS.homeStoryFeature), refuseTestTo((req) => (ID_PATTERN.test(req.params.id) ? `/admin/updates/${req.params.id}` : '/admin/updates'), 'change homepage story selection'), loadItem, async (req, res, next) => {
+  try {
+    if (req.item.content_type !== 'story') {
+      setFlash(req, 'error', 'Only field-linked stories can be featured on the homepage.');
+      return res.redirect(itemPath(req.item));
+    }
+    const order = typeof req.body.home_featured_order === 'string' ? req.body.home_featured_order : '';
+    if (order !== '' && !/^[1-3]$/.test(order)) {
+      setFlash(req, 'error', 'Choose no homepage position or a position from 1 to 3.');
+      return res.redirect(itemPath(req.item));
+    }
+    await queries.withTransaction(async (client) => {
+      await queries.runOn(client, 'app-content-home-feature-lock');
+      const [state] = await queries.runOn(client, 'app-content-home-feature-state', [req.item.content_id, order || null]);
+      if (!state) throw new Error('Story is no longer available for homepage selection.');
+      if (order !== '' && state.target_content_id) {
+        await queries.runOn(client, 'app-content-home-feature-clear', [req.item.content_id]);
+        await queries.runOn(client, 'app-content-home-feature-set', [state.target_content_id, state.home_featured_order == null ? null : state.home_featured_order]);
+        await queries.runOn(client, 'app-content-home-feature-set', [req.item.content_id, Number(order)]);
+      } else {
+        await queries.runOn(client, order === '' ? 'app-content-home-feature-clear' : 'app-content-home-feature-set',
+          order === '' ? [req.item.content_id] : [req.item.content_id, Number(order)]);
+      }
+      await queries.runOn(client, 'app-audit-insert', [
+        req.user.user_id, 'home_story_order', 'content_item', String(req.item.content_id), `Homepage position ${order || 'automatic'}`,
+      ]);
+    });
+    setFlash(req, 'ok', order ? `Saved as homepage story ${order}. An occupied position switches stories.` : 'Removed from the curated homepage stories.');
+    return res.redirect(itemPath(req.item));
+  } catch (err) {
+    if (err.code === '23505') {
+      setFlash(req, 'error', 'Another admin changed the homepage order. Refresh this story and try again.');
+      return res.redirect(itemPath(req.item));
+    }
+    return next(err);
+  }
+});
+
+// Public partner list (admin only). Hiding a partner preserves the row and its ordering for a later return.
+const PARTNER_ID_PATTERN = /^[1-9][0-9]{0,8}$/;
+function readPartnerFields(body) {
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const relationship = typeof body.relationship === 'string' ? body.relationship.trim() : '';
+  const orderText = typeof body.sort_order === 'string' ? body.sort_order.trim() : '';
+  const errors = {};
+  if (!name) errors.name = 'Enter the partner name.';
+  else if (name.length > 160) errors.name = 'Keep the name to 160 characters or fewer.';
+  if (relationship.length > 180) errors.relationship = 'Keep the relationship to 180 characters or fewer.';
+  const sortOrder = /^\d{1,4}$/.test(orderText) ? Number(orderText) : NaN;
+  if (!Number.isInteger(sortOrder) || sortOrder < 1 || sortOrder > 9999) errors.sort_order = 'Choose a display position from 1 to 9999.';
+  return { name, relationship: relationship || null, sortOrder, isPublic: body.is_public === 'on', errors };
+}
+
+router.get('/admin/partners', requireRole(ACCESS.partnerManagement), async (req, res, next) => {
+  const view = { layout: 'layouts/admin', title: 'Public partners', flash: takeFlash(req) };
+  try {
+    return res.render('admin/partners', { ...view, partners: await queries.run('app-admin-partner-list'), values: { name: '', relationship: '', sort_order: '' }, errors: {} });
+  } catch (err) {
+    if (isDbDown(err)) return res.render('admin/partners', { ...view, partners: [], values: { name: '', relationship: '', sort_order: '' }, errors: {}, dbDown: DB_DOWN_MESSAGE });
+    if (err.code === '42P01') return res.render('admin/partners', { ...view, partners: [], values: { name: '', relationship: '', sort_order: '' }, errors: {}, setupNeeded: true });
+    return next(err);
+  }
+});
+
+router.post('/admin/partners', requireRole(ACCESS.partnerManagement), refuseTestTo(() => '/admin/partners', 'change public partners'), async (req, res, next) => {
+  const fields = readPartnerFields(req.body);
+  const again = async (status, flash = null) => res.status(status).render('admin/partners', {
+    layout: 'layouts/admin', title: 'Public partners', flash, partners: await queries.run('app-admin-partner-list'),
+    values: { name: fields.name, relationship: fields.relationship || '', sort_order: typeof req.body.sort_order === 'string' ? req.body.sort_order : '' }, errors: fields.errors,
+  });
+  try {
+    if (Object.keys(fields.errors).length) return await again(422);
+    await queries.withTransaction(async (client) => {
+      const { rows } = await queries.runOn(client, 'app-partner-insert', [fields.name, fields.relationship, fields.sortOrder, fields.isPublic]);
+      await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'public_partner_add', 'public_partner', String(rows[0].partner_id), 'Partner added to public list']);
+    });
+    setFlash(req, 'ok', 'Partner saved.');
+    return res.redirect('/admin/partners');
+  } catch (err) {
+    if (err.code === '23505') { fields.errors.name = 'A partner with that name already exists.'; return again(422).catch(next); }
+    if (isDbDown(err)) { setFlash(req, 'error', DB_DOWN_MESSAGE); return res.redirect('/admin/partners'); }
+    return next(err);
+  }
+});
+
+router.post('/admin/partners/:id', requireRole(ACCESS.partnerManagement), refuseTestTo(() => '/admin/partners', 'change public partners'), async (req, res, next) => {
+  if (!PARTNER_ID_PATTERN.test(req.params.id)) return next('route');
+  const fields = readPartnerFields(req.body);
+  try {
+    if (Object.keys(fields.errors).length) {
+      const partners = await queries.run('app-admin-partner-list');
+      return res.status(422).render('admin/partners', {
+        layout: 'layouts/admin', title: 'Public partners', flash: null, partners,
+        values: { name: '', relationship: '', sort_order: '' }, errors: {}, invalidPartnerId: Number(req.params.id), invalidValues: fields,
+      });
+    }
+    await queries.withTransaction(async (client) => {
+      const { rows } = await queries.runOn(client, 'app-partner-update', [req.params.id, fields.name, fields.relationship, fields.sortOrder, fields.isPublic]);
+      if (!rows.length) throw Object.assign(new Error('partner not found'), { code: 'PARTNER_NOT_FOUND' });
+      await queries.runOn(client, 'app-audit-insert', [req.user.user_id, 'public_partner_edit', 'public_partner', String(req.params.id), 'Partner details updated']);
+    });
+    setFlash(req, 'ok', 'Partner details saved.');
+    return res.redirect('/admin/partners');
+  } catch (err) {
+    if (err.code === 'PARTNER_NOT_FOUND') { setFlash(req, 'error', 'That partner is no longer on the list. Refresh and try again.'); return res.redirect('/admin/partners'); }
+    if (err.code === '23505') { setFlash(req, 'error', 'A partner with that name already exists.'); return res.redirect('/admin/partners'); }
+    if (isDbDown(err)) { setFlash(req, 'error', DB_DOWN_MESSAGE); return res.redirect('/admin/partners'); }
     return next(err);
   }
 });

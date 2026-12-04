@@ -25,6 +25,9 @@ document.querySelectorAll('.areas').forEach((areas) => {
   });
 
   areas.classList.add('areas--interactive');
+  const requestedArea = new URLSearchParams(window.location.search).get('work');
+  const requestedItem = items.find((item) => item.id === requestedArea);
+  if (requestedItem) requestedItem.open = true;
   const openIndex = items.findIndex((item) => item.open);
   if (openIndex >= 0) areas.dataset.active = String(openIndex);
 });

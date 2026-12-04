@@ -127,6 +127,7 @@
       synced_at: existing ? existing.synced_at : null,
       review_status: existing ? existing.review_status : null,
       photo_saved: existing ? existing.photo_saved === true : false,
+      photo_preview: existing ? (existing.photo_preview || null) : null,
     };
     await putEntry(rec);
     notify();
@@ -198,8 +199,10 @@
           latest.status = 'saved';
         } else {
           if (res.body.photo_saved === true) {
+            // Keep a compressed local preview for the edit form, while dropping the
+            // upload bytes from the outgoing payload so edits do not re-upload it.
+            latest.photo_preview = latest.payload.photo;
             delete latest.payload.photo;
-            latest.payload.consents = latest.payload.consents.filter((person) => person.consented);
             latest.photo_saved = true;
           }
           Object.assign(latest, {

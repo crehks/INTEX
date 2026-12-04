@@ -162,12 +162,12 @@
     const allowed = hasPhotoAccess();
     photoInput.disabled = !allowed || photoSaved || preparingPhoto || !photoConsentReady(readConsents());
     $('photo-preview').hidden = !allowed || !photo;
-    $('photo-remove').hidden = !allowed || !photo;
+    $('photo-remove').hidden = !allowed || !photo || photoSaved;
     if (allowed && photo) $('photo-preview').src = `data:image/jpeg;base64,${photo.data}`;
     else $('photo-preview').removeAttribute('src');
     let status = 'Ready to take or choose one photo.';
     if (!allowed) status = 'Sign in while online to take or view draft photos on this device.';
-    else if (photoSaved) status = 'Photo sent with this entry.';
+    else if (photoSaved) status = 'Photo already sent with this entry. This preview stays on this phone.';
     else if (preparingPhoto) status = 'Preparing photo…';
     else if (photoInput.disabled) status = 'Record consent for everyone in the photo to enable capture.';
     else if (photo) status = 'Photo ready to save with the entry.';
@@ -251,6 +251,7 @@
       metrics.push({ metric_type_id: Number(input.closest('[data-metric]').dataset.metric), value: Number(raw), code: input.dataset.code });
     });
     const isStory = $('entry_type_id').value === String(rules.storyTypeId);
+    const localConsents = (isStory || photo) ? readConsents().map((person) => ({ ...person, consented: isStory && person.consented })) : [];
     return {
       entry_id: entryId,
       device_id: deviceId,
@@ -262,8 +263,11 @@
       note: $('note').value.trim(),
       recorded_at: new Date().toISOString(),
       metrics,
-      consents: isStory || photo ? readConsents().map((person) => ({ ...person, consented: isStory && person.consented })) : [],
-      ...(photo && { photo }),
+      // Keep consent details for editing a locally saved photo, even after its upload.
+      // The server receives them only when the story/photo bytes are part of this sync.
+      consents: isStory || (photo && !photoSaved) ? localConsents : [],
+      local_consents: localConsents,
+      ...(photo && !photoSaved && { photo }),
     };
   }
 
@@ -420,8 +424,9 @@
       return;
     }
     const p = original.payload;
-    photo = p.photo || null;
-    photoSaved = original.photo_saved === true && !photo;
+    photo = p.photo || original.photo_preview || null;
+    // A synced photo stays available as a local preview; it is never uploaded again when editing.
+    photoSaved = original.photo_saved === true && !p.photo;
     $('form-title').textContent = 'Edit entry';
     document.title = 'Edit entry | SR&C';
     $('project_id').value = String(p.project_id);
@@ -432,7 +437,7 @@
     (p.metrics || []).forEach((m) => { const input = $(`metric_${m.metric_type_id}`); if (input) input.value = String(m.value); });
     // Consent rows: onTypeChange added one empty row for a story; fill rows in order.
     $('consent-list').textContent = '';
-    (p.consents || []).forEach((c) => {
+    (p.local_consents || p.consents || []).forEach((c) => {
       const row = addPerson();
       const n = row.dataset.person;
       $(`consent_${n}_name`).value = c.person_name;

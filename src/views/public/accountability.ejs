@@ -1,10 +1,10 @@
-<%# Where the money goes: same content as the Home section. Informational only: no dollar amounts (SR&C has given no real figures) and no payment fields anywhere. %>
+<%# Funding and accountability: explain oversight and how to request the latest report. No dollar amounts or payment fields. %>
 <div class="wrap page accountability">
-  <h1>Where the money goes</h1>
-  <p class="page__intro">Funding comes mainly from the Lindley family, with other donors and possible Church grants. SR&amp;C is a nonprofit: every resource goes to humanitarian and educational support.</p>
+  <h1>Funding and accountability</h1>
+  <p class="page__intro">SR&amp;C sends monthly reports to donors and Solomon Islands authorities. Spending is recorded and reviewed through the processes below.</p>
 
   <section aria-labelledby="over-title">
-    <h2 id="over-title" class="section-title--sm">How the work is overseen</h2>
+    <h2 id="over-title" class="section-title--sm">How spending is tracked and reviewed</h2>
     <ul class="pillars-3">
       <% org.oversight.forEach((o) => { %>
         <li class="pillars-3__item"><h3><%= o.title %></h3><p><%= o.text %></p></li>
@@ -12,6 +12,6 @@
     </ul>
   </section>
 
-  <p>Annual reports and governance documents will be published here after SR&amp;C's first full year. Until then, ask us for the latest monthly report.</p>
-  <p><a class="button" href="/contact?type=funder#inquiry">Ask for a report</a></p>
+  <p>This page does not currently include annual reports or governance documents. Contact SR&amp;C for the latest monthly report.</p>
+  <p><a class="button" href="/get-involved?type=funder#inquiry">Ask for a report</a></p>
 </div>

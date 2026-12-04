@@ -47,6 +47,16 @@ Node.js 22 + Express, server-rendered EJS views, plain CSS, `pg` with raw SQL. N
 | `scripts/` | `db-load.js`, `field-budget.js`, `set-dev-passwords.js` (local seed passwords from `DEV_SEED_PASSWORD`) |
 | `docs/` | Health checks, database roles, caching, CSRF notes; `AI_DISCLOSURE.md`; admin guide, runbook and handoff (later) |
 
+### Homepage project stories
+
+The Home carousel reads only published `story` items linked to an approved field entry, with active story consent and a photo that passes the same photo-consent checks as the public field-photo route. If there are no eligible admin selections, it shows the three newest eligible stories. An admin can select and order up to three stories in **Updates and results**; editors can publish stories but cannot choose the homepage order. The carousel does not autoplay.
+
+For a local visual preview without adding database records, open `/?previewStories=1` in development. These clearly labelled bathroom and water-tank examples are never enabled in production and are not publishable field stories.
+
+Before deploying these features to an existing database, a database owner must run `db/migrations/2026-12-03-home-featured-stories.sql` and `db/migrations/2026-12-03-public-partners.sql`, then re-run `db/app-role.sql`. Do not run `db:load` against a live database. The story migration adds the nullable homepage position and enforces unique positions; it does not create or publish stories. The partner migration seeds the existing public list, with no unconfirmed relationship for the Church.
+
+Admins can add, reorder, and hide partners at **Public partners** in the staff site. Hidden rows are retained for later restoration. Public entries appear as a responsive card grid on About; there is no fixed-length roster.
+
 ### Configuration
 
 Variable names are listed in `.env.example`. Values never go in the repo: locally they live in `.env` (gitignored); on AWS they are Elastic Beanstalk environment properties, with the database password from Secrets Manager.

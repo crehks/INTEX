@@ -43,6 +43,7 @@ GRANT SELECT ON result_baseline TO srca_web;     -- Q1
 GRANT SELECT ON photo, photo_consent TO srca_web;-- Q4
 GRANT INSERT ON photo, photo_consent TO srca_web;-- Field photo sync
 GRANT SELECT ON content_item, content_version TO srca_web; -- Q5
+GRANT SELECT ON public_partner TO srca_web; -- app-public-partners, app-admin-partner-list
 GRANT SELECT ON inquiry, inquiry_type, inquiry_focus_area TO srca_web; -- Q7, Q8
 GRANT SELECT ON crm_account, crm_status TO srca_web;       -- Q7, Q16
 GRANT SELECT ON email_message TO srca_web;       -- Q8
@@ -101,6 +102,9 @@ GRANT DELETE ON contact, crm_account TO srca_web;                    -- app-crm-
 
 -- CMS and consent withdrawal (feature/CMSconsentandprivacy, 2026-12-02).
 GRANT INSERT ON content_item, content_version TO srca_web;                  -- app-content-item-insert, app-content-version-insert
+GRANT UPDATE (home_featured_order) ON content_item TO srca_web; -- app-content-home-feature
+GRANT INSERT ON public_partner TO srca_web; -- app-partner-insert (admin-only route)
+GRANT UPDATE (name, relationship, sort_order, is_public, updated_at) ON public_partner TO srca_web; -- app-partner-update (admin-only route)
 GRANT UPDATE (status, published_by, published_at) ON content_version TO srca_web; -- publish / archive / unpublish only; title and body are never rewritten
 
 -- AI triage and draft replies (feature/ai-triage, 2026-12-02). [extra, not from class]: the
@@ -117,6 +121,7 @@ GRANT USAGE ON SEQUENCE crm_account_account_id_seq TO srca_web; -- app-account-i
 GRANT USAGE ON SEQUENCE inquiry_inquiry_id_seq TO srca_web;     -- app-inquiry-insert
 GRANT USAGE ON SEQUENCE crm_note_note_id_seq TO srca_web;       -- app-note-insert
 GRANT USAGE ON SEQUENCE content_item_content_id_seq TO srca_web;       -- app-content-item-insert
+GRANT USAGE ON SEQUENCE public_partner_partner_id_seq TO srca_web; -- app-partner-insert
 GRANT USAGE ON SEQUENCE content_version_version_id_seq TO srca_web;    -- app-content-version-insert
 GRANT USAGE ON SEQUENCE email_message_email_id_seq TO srca_web; -- app-reply-insert
 GRANT USAGE ON SEQUENCE ai_run_ai_run_id_seq TO srca_web;           -- app-ai-run-insert

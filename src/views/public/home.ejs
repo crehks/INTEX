@@ -28,12 +28,16 @@
 
 <%# ---------------- Community-led process + approved results ---------------- %>
 <section class="home-flow" aria-label="How the work happens and reviewed results">
-  <svg class="home-flow__shape" viewBox="0 0 1440 1000" preserveAspectRatio="none" aria-hidden="true">
+  <svg class="home-flow__shape home-flow__shape--desktop" viewBox="0 0 1440 1000" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 296 C150 340 330 376 510 340 C680 310 830 155 1010 153 C1180 147 1320 175 1440 195 L1440 1000 L0 1000Z" fill="#182020"/>
     <path d="M0 296 C150 340 330 376 510 340 C680 310 830 155 1010 153 C1180 147 1320 175 1440 195" fill="none" stroke="#7ed6d3" stroke-width="6" stroke-linecap="round"/>
   </svg>
+  <svg class="home-flow__shape home-flow__shape--mobile" viewBox="0 0 400 1000" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 132 C70 142 112 156 190 153 C274 150 322 127 400 132 L400 1000 L0 1000Z" fill="#182020"/>
+    <path d="M0 132 C70 142 112 156 190 153 C274 150 322 127 400 132" fill="none" stroke="#7ed6d3" stroke-width="6" stroke-linecap="round"/>
+  </svg>
   <figure class="home-flow__photo">
-    <%- include('../partials/photo', { p: photos.crewHillside, sizes: '(min-width: 64rem) 18.75rem, (min-width: 40rem) 16.25rem, 6.5rem' }) %>
+    <%- include('../partials/photo', { p: photos.crewHillside, sizes: '(min-width: 64rem) 18.75rem, (min-width: 40rem) 16.25rem, 9.5rem' }) %>
   </figure>
   <div class="wrap home-flow__inner">
     <div class="home-flow__head">
@@ -93,6 +97,7 @@
               <span class="area__name"><%= area.name %></span>
               <span class="area__blurb"><%= area.blurb %></span>
             </span>
+            <span class="area__toggle" aria-hidden="true"></span>
             <% if (area.figure) { %>
               <span class="area__figure"><strong><%= area.figure.value %></strong> <%= area.figure.label.toLowerCase() %></span>
             <% } %>
@@ -125,8 +130,8 @@
 
             <% if (area.gallery.length) { %>
               <div class="area__photos">
-                <h3 class="area__sub">Photos from this work</h3>
-                <ul class="gallery" aria-label="Photos: <%= area.name %>">
+                <h3 class="area__sub">More from this work</h3>
+                <ul class="gallery <%= area.gallery.length === 1 ? 'gallery--single' : '' %>" aria-label="Photos: <%= area.name %>">
                   <% area.gallery.forEach((p) => { %>
                     <li><%- include('../partials/photo', { p, sizes: '(min-width: 64rem) 22vw, (min-width: 48rem) 33vw, 50vw' }) %></li>
                   <% }) %>
@@ -143,20 +148,53 @@
   </svg>
 </section>
 
-<%# ---------------- Featured project story ---------------- %>
-<% const featuredWork = focusAreas.find((area) => area.slug === 'clean-water-shelter'); %>
-<% if (featuredWork && featuredWork.beforeAfter) { %>
-<section class="home-story story" aria-labelledby="story-title">
-  <div class="wrap story__grid">
-    <div class="story__intro">
-      <p class="eyebrow">One project story</p>
-      <h2 id="story-title" class="section-title">A safer home, built by local crews.</h2>
-      <p>The photos show the same home before repair and after work by an SR&amp;C crew.</p>
+<%# ---------------- Approved field-linked project stories ---------------- %>
+<% if (homeStories.length) { %>
+<section class="home-story" id="project-stories" aria-labelledby="story-title" role="region" aria-roledescription="carousel">
+  <div class="wrap">
+    <div class="home-story__head">
+      <div>
+        <p class="eyebrow"><%= previewStories ? 'Preview examples' : 'Field stories' %></p>
+        <h2 id="story-title">Recent project stories</h2>
+      </div>
+      <div class="home-story__controls" aria-label="Story carousel controls">
+        <span class="home-story__count" data-story-count aria-live="polite">1 / <%= homeStories.length %></span>
+        <button class="home-story__arrow" type="button" data-story-prev aria-label="Previous project story" <%= homeStories.length < 2 ? 'disabled' : '' %>>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7"/></svg>
+        </button>
+        <button class="home-story__arrow" type="button" data-story-next aria-label="Next project story" <%= homeStories.length < 2 ? 'disabled' : '' %>>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
+        </button>
+      </div>
     </div>
-    <div class="story__photos">
-      <figure><p class="story__label">Before repair</p><%- include('../partials/photo', { p: featuredWork.beforeAfter.before, sizes: '(min-width: 64rem) 30vw, 50vw' }) %></figure>
-      <figure><p class="story__label">After repair</p><%- include('../partials/photo', { p: featuredWork.beforeAfter.after, sizes: '(min-width: 64rem) 30vw, 50vw' }) %></figure>
+    <p class="home-story__intro"><%= previewStories ? 'These development examples show how approved field stories will appear here.' : 'Only approved field stories with active photo consent appear here.' %></p>
+    <div class="home-story__viewport" data-story-carousel tabindex="0" aria-label="Project stories">
+      <div class="home-story__track">
+        <% homeStories.forEach((story, i) => { %>
+          <article class="home-story__card" role="group" aria-roledescription="slide" aria-label="<%= i + 1 %> of <%= homeStories.length %>">
+            <figure class="home-story__image">
+              <% if (story.preview) { %>
+                <img src="<%= story.previewSrc %>" alt="<%= story.alt_text %>" loading="lazy" decoding="async">
+                <span class="home-story__sample">Preview</span>
+              <% } else { %>
+                <img src="/field-photos/<%= story.photo_id %>.jpg" alt="<%= story.alt_text || '' %>" loading="lazy" decoding="async">
+              <% } %>
+            </figure>
+            <div class="home-story__copy">
+              <p class="home-story__meta"><%= story.project || 'SR&C project' %><% if (story.entry_date) { %> <span aria-hidden="true">·</span> <time datetime="<%= story.entry_date %>"><%= new Date(`${story.entry_date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) %></time><% } %></p>
+              <h3><%= story.title %></h3>
+              <p><%= story.body.length > 220 ? story.body.slice(0, 217).trim() + '…' : story.body %></p>
+              <% if (story.preview) { %>
+                <span class="home-story__read">Sample content for layout review</span>
+              <% } else { %>
+                <a class="home-story__read" href="/updates/<%= story.slug %>">Read the story <span aria-hidden="true">→</span></a>
+              <% } %>
+            </div>
+          </article>
+        <% }) %>
+      </div>
     </div>
+    <% if (!previewStories) { %><p class="home-story__all"><a href="/updates">See all updates</a></p><% } %>
   </div>
 </section>
 <% } %>
@@ -196,3 +234,4 @@
 </section>
 
 <script src="/js/work-areas.js" defer></script>
+<script src="/js/home-stories.js" defer></script>
