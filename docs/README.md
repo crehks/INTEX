@@ -1,6 +1,6 @@
 # SR&C site: operations notes
 
-Planned files, written in later steps: `admin-guide.md` (KR2: publish, approve, export without developer help), `runbook.md` (deploy, environment properties, backup and restore), `handoff.md`.
+Further operations docs (admin guide, runbook) are not written; deployment notes are in the INTEX `DEPLOY_TODO.md`.
 
 ## Signing in locally without a database
 
