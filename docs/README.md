@@ -1,5 +1,25 @@
 # SR&C site: operations notes
 
+Technical notes for whoever maintains the site. Day-to-day staff instructions are in the SR&C Admin Guide; step-by-step operations (deploy, environment properties, backup and restore) are in docs/runbook.md.
+
+## System overview
+
+**What it is:** one Node.js / Express app (EJS pages) that serves three things: the public site, the staff admin site (`/admin`), and the offline field app (`/field`, an installable web app). Data lives in one PostgreSQL database.
+
+**Where it runs (AWS, Sydney ap-southeast-2):**
+- Elastic Beanstalk environment `src-website`: Node on Amazon Linux 2023, 1 to 2 `t3.micro` instances behind an HTTPS load balancer (ACM certificate).
+- Amazon RDS PostgreSQL (`db.t4g.small`) in private subnets, with 7-day automated backups.
+- Database login stored in Secrets Manager (`srcwebsite/prod/db-credentials`) and passed to the app as `DB_CREDENTIALS`.
+- Security groups chained so only the load balancer reaches the app and only the app reaches the database.
+
+**How data moves:**
+- **Inquiry:** public form → `inquiry` and `contact` → staff triage (AI suggests, a person decides) → reply logged → Lite CRM account.
+- **Field entry:** phone saves offline → `POST /field/api/sync` when there is signal → Review queue → approved entries feed the public results.
+- **Updates and stories:** drafts in the admin site → Publish makes one version live; every version is kept.
+
+**Where the code is:** routes in `src/routes/`, pages in `src/views/`, SQL in `src/db/queries/`, role rules in `src/access.js`, field app scripts in `public/js/field-*.js`.
+
+**Changing or extending it:** a new page = a route plus a view; a new query that touches a new table or column needs a grant in `db/app-role.sql` and the table below; bump `VERSION` in `public/field/sw.js` when a cached field file changes.
 Further operations docs (admin guide, runbook) are not written; deployment notes are in the INTEX `DEPLOY_TODO.md`.
 
 ## Signing in locally without a database
@@ -9,7 +29,7 @@ Step-by-step for the three local-only test accounts (`test.admin`, `test.editor`
 ## Checking application health
 
 | Endpoint | Checks | Use it for | Responses |
-|---|---|---|---|
+| Dec 3, 2026 | [teammate's name] | Manual snapshot, restored to a new instance | Restore succeeded |
 | `GET /health` | The Node process is up. No database call. | The **ALB target group health check** (path `/health`, HTTP, expect 200). | `200 {"status":"ok"}` |
 | `GET /health/deep` | The process **and** a `SELECT 1` on the database. | People and monitoring: "is the site able to read data?" | `200 {"status":"ok"}` or `503 {"status":"error"}` |
 
