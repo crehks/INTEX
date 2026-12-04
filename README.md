@@ -68,6 +68,55 @@ Sign in at `/login` on the site (for example https://intex.4-02.is404.net/login)
 - A full test of installing the field app on a real phone and resending offline photos over the live HTTPS site.
 - Final review of the privacy text by SR&C.
 
+## Platform choice and estimated costs
+
+*IS 404 handoff, December 3, 2026*
+
+**Recommendation:** Keep the website, publishing tools, and Lite CRM in the existing Node.js and PostgreSQL application, and use a verified provider for transactional email. This keeps partner, donor, inquiry, and publishing work in one SR&C-owned system. The costs below are provisional until AWS usage, provider accounts, and any renewal for an SR&C-owned domain registered elsewhere are confirmed.
+
+### Build, configure, or buy
+
+| Area | Build | Configure | Buy | Recommendation |
+|---|---|---|---|---|
+| **CRM** | Extend the existing admin site and database. No separate license, but this requires the most engineering and ongoing maintenance. | HubSpot Free is listed for up to 2 users. Check user limits, data export, roles, and fit with the custom inquiry process. | HubSpot Starter is a paid per-user option. Confirm the checkout price and required features before choosing it. | Build in the existing app. It fits the required statuses, owner assignment, notes, export permissions, and audit trail without creating a second contact database. |
+| **CMS / site management** | Extend the existing publishing tools and content history. No separate license; SR&C owns the code and its support. | An open-source headless CMS such as Strapi has no license fee, but SR&C would still manage updates, backups, access, and integration on AWS. | WordPress.com Business is $40/month when billed monthly, including hosting and plan features. Moving would create a second content system. | Build on the current app. The site and content tables already exist, so this avoids duplicate hosting and split publishing permissions. |
+| **Email** | Run a mail server without a vendor subscription, but SR&C would be responsible for delivery, abuse prevention, security, and reputation. | Use the existing Resend integration on Free if the account and domain are verified: $0/month for up to 3,000 emails/month and 100/day. | Resend Pro is $20/month for 50,000 emails/month, with no daily limit. Upgrade only if volume or operational needs require it. | Configure Resend Free for low-volume transactional email if verified. Defer Klaviyo unless SR&C needs opt-in marketing email or SMS campaigns. Otherwise compare Amazon SES and confirm sending limits and SPF, DKIM, and DMARC before launch. |
+
+**Scope:** These are platform choices and monthly costs. Building the CRM workflows, adding two-step sign-in, authenticating the email domain, setting up backups, and completing accessibility, privacy, audit-control, and staff-handoff work are separate implementation or launch tasks.
+
+### Estimated monthly service costs
+
+USD per month. AWS figures below come from the December 2 team handoff. They are estimates, not a live bill or a final total for every service.
+
+| Service | Monthly cost | Status and what to check |
+|---|---:|---|
+| EC2 / Elastic Beanstalk app servers | $9.64–$19.27 | Estimate for 1–2 t3.micro instances; low and high cases. |
+| Application Load Balancer | $19.50–$22.50 | Estimate covering hourly charge and capacity units. |
+| Public IPv4 addresses | $10.95–$14.60 | Estimate based on 3–4 public addresses in the handoff model. |
+| RDS PostgreSQL instance | $37.23 | Estimate for a db.t4g.small, Single-AZ instance. |
+| RDS allocated storage | $2.80–$3.50 | Estimate for the team's selected 20 GiB. |
+| EBS app-server disks | $1.00–$2.00 | Estimate for an 8 GiB root volume per app server. |
+| AWS Secrets Manager | $0.40 | Estimate for one secret. |
+| CloudWatch Logs, data transfer, and DNS | $1.00–$4.00 | Combined estimate; split out actual bills if service-by-service amounts are needed. |
+| CRM/CMS software license | $0 additional | Assumes the recommended features run in the existing app and within the AWS estimate. Extra usage could increase AWS charges. |
+| Transactional email (Resend Free, if confirmed) | $0 plan fee | Unverified. Confirm the SR&C-owned account and plan, usage, sending domain, SPF/DKIM/DMARC, and whether the app still uses email stubs. |
+| Domain registration / renewal | $0 through Route 53 | No Route 53 Registrar purchase or renewal. The course-provided `intex.4-02.is404.net` address costs the team $0. If SR&C uses its own domain from another registrar, add that registrar's renewal cost. |
+| Production AI service | $0 planned | The recommendation adds no paid AI service at runtime. Include the cost of any paid service SR&C chooses for production. |
+
+**Known subtotal:** The itemized AWS estimate is about **$83–$104/month**, plus $0 for the proposed custom CRM/CMS license and $0 for Route 53 domain registration. Resend is $0 only if its Free plan is confirmed. A renewal for an SR&C-owned domain registered elsewhere is not included until the registrar and payer are confirmed. AWS usage, taxes, and SR&C's budget ceiling also need verification.
+
+**RDS storage:** The project team selected 20 GiB. This is intended to meet the company's needs and allow room to grow at an affordable cost.
+
+### AI disclosure
+
+AI was used to organize client requirements, compare build/configure/buy options, find public list prices, and draft this decision and disclosure. The team supplied the requirements, reviewed the existing handoff and implementation notes, checked assumptions, and remains responsible for confirming account ownership, actual charges, and the final recommendation. AI did not access production customer records or change AWS, the website, or the CRM.
+
+### Pricing sources
+
+[Amazon SES pricing](https://aws.amazon.com/ses/pricing/) · [Resend pricing](https://resend.com/pricing) · [HubSpot CRM pricing](https://www.hubspot.com/pricing/crm/) · [WordPress.com plans](https://wordpress.com/pricing/)
+
+*Provider prices were checked December 3, 2026, before taxes and promotional changes. Verify prices at purchase.*
+
 ## Where to get help
 
 - Something looks wrong on the live site: check https://intex.4-02.is404.net/health (should say `ok`) and https://intex.4-02.is404.net/health/deep (also checks the database). If `/health/deep` shows an error, the site is up but cannot reach its database; tell whoever manages the AWS account.
