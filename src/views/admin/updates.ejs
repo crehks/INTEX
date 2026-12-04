@@ -34,12 +34,13 @@
   <% } else { %>
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Web address</th><th scope="col">State</th><th scope="col">Last saved</th></tr></thead>
+        <thead><tr><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Home</th><th scope="col">Web address</th><th scope="col">State</th><th scope="col">Last saved</th></tr></thead>
         <tbody>
           <% items.forEach((i) => { %>
             <tr data-content="<%= i.slug %>" data-state="<%= i.latest_status %>">
               <td><a href="/admin/updates/<%= i.content_id %>"><%= i.title || i.slug %></a></td>
               <td><%= typeLabel(i.content_type) %></td>
+              <td><%= i.content_type === 'story' && i.home_featured_order ? `Position ${i.home_featured_order}` : i.content_type === 'story' ? 'Automatic' : '—' %></td>
               <td><code><%= i.slug %></code></td>
               <td><%= state(i) %></td>
               <td><%= day(i.latest_at) %></td>

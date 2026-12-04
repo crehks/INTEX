@@ -75,6 +75,23 @@
     </div>
   </section>
 
+  <% if (isStory && canFeatureHomeStories && !item.archived_at) { %>
+    <section class="inquiry__card" aria-labelledby="home-feature-title">
+      <h2 id="home-feature-title" class="staff-section-title">Homepage story carousel</h2>
+      <p>Only published stories with an approved field entry, valid story consent and a publishable photo can appear. If none are selected, the newest eligible stories appear automatically.</p>
+      <form method="post" action="/admin/updates/<%= item.content_id %>/home-feature" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label class="field__label" for="home-feature-order">Position</label>
+        <select class="field__input" id="home-feature-order" name="home_featured_order">
+          <option value="" <%= item.home_featured_order == null ? 'selected' : '' %>>Automatic / not selected</option>
+          <% [1, 2, 3].forEach((position) => { %><option value="<%= position %>" <%= Number(item.home_featured_order) === position ? 'selected' : '' %>>Homepage story <%= position %></option><% }) %>
+        </select>
+        <button class="button" type="submit">Save homepage order</button>
+      </form>
+      <p class="table__sub">Choosing a position already in use switches the stories. A story still stays hidden until it is eligible for public display.</p>
+    </section>
+  <% } %>
+
   <% if (!item.archived_at) { %>
   <section class="inquiry__card" aria-labelledby="edit-title">
     <h2 id="edit-title" class="staff-section-title">Edit</h2>

@@ -38,6 +38,7 @@ router.get('/field-photos/:id.jpg', async (req, res, next) => {
 // Home. Headline numbers come from approved field entries plus the client baseline, never typed-in values.
 router.get('/', async (req, res) => {
   let results = [];
+  let homeStories = [];
   let areaRows = [];
   let programRows = [];
   let resultsError = false;
@@ -92,6 +93,25 @@ router.get('/', async (req, res) => {
   // One page-level "as of" date: the newest date behind any figure (ISO dates sort as text).
   const newestIso = results.map((r) => r.asOfIso).filter(Boolean).sort().pop();
 
+  // The carousel shares Updates' publication/consent rules and additionally requires
+  // a currently publishable field photo. A query failure never takes down Home.
+  try {
+    homeStories = await queries.run('app-public-home-stories');
+  } catch (err) {
+    console.error('[home] could not load project stories:', err.message);
+  }
+
+  // Explicitly requested, development-only visual fixtures. They are never queried
+  // from or written to the database and are impossible to enable in production.
+  let previewStories = false;
+  if (!homeStories.length && !config.isProduction && req.query.previewStories === '1') {
+    previewStories = true;
+    homeStories = [
+      { slug: null, title: 'A washroom at home', body: 'Preview sample. Replace this text with an approved field note about the work and what happened next.', project: 'Preview example', entry_date: null, photo_id: null, previewSrc: content.photos.washBathroom.src, alt_text: content.photos.washBathroom.alt, preview: true },
+      { slug: null, title: 'A family water tank', body: 'Preview sample. Add the approved field story and context before publishing this project.', project: 'Preview example', entry_date: null, photo_id: null, previewSrc: content.photos.tankFamily.src, alt_text: content.photos.tankFamily.alt, preview: true },
+    ];
+  }
+
   res.set('Cache-Control', 'no-store');
   res.render('public/home', {
     title: null, // Home uses the site name alone as its <title>
@@ -100,15 +120,25 @@ router.get('/', async (req, res) => {
     areasError,
     focusAreas,
     photos: content.photos,
+    homeStories,
+    previewStories,
     paths: content.paths,
     asOf: formatDate(newestIso),
     asOfIso: newestIso,
   });
 });
 
-// About: history, values and partners, with a summary of accountability that links to the full Where the money goes page.
-router.get('/about', (req, res) => {
-  res.render('public/about', { title: 'About SR&C', photos: content.photos, workSnapshots: content.organization.workSnapshots, communityPhoto: content.photos.communityBeach });
+// About: history, values and partners, with a summary linking to Funding and accountability.
+router.get('/about', async (req, res, next) => {
+  let partners = content.organization.partners;
+  try {
+    partners = await queries.run('app-public-partners');
+  } catch (err) {
+    // Keep About readable on a local database that has not received the partner migration yet.
+    if (!isDbDown(err) && err.code !== '42P01') return next(err);
+    console.error('[about] using built-in partner list:', err.message);
+  }
+  return res.render('public/about', { title: 'About SR&C', photos: content.photos, workSnapshots: content.organization.workSnapshots, partners });
 });
 
 // Get involved: the three paths, inquiry form and office contacts are grouped so
@@ -167,18 +197,12 @@ const getInvolvedView = (lookups, overrides = {}) => ({
   paths: content.paths,
 });
 
-// Contact: the standalone inquiry page. ?type=donor (from a Get involved path) pre-selects the inquiry type.
-router.get('/contact', async (req, res, next) => {
-  try {
-    const lookups = await loadInquiryLookups();
-    const chosen = lookups.types.find((t) => t.code === req.query.type);
-    res.render('public/contact', contactView(lookups, {
-      values: { inquiry_type_id: chosen ? chosen.inquiry_type_id : '', source_page: sourcePath(req), country_code: '' },
-    }));
-  } catch (err) {
-    if (!isDbDown(err)) return next(err);
-    res.status(503).render('public/contact', contactView(EMPTY_LOOKUPS, { dbDown: DB_DOWN_MESSAGE }));
-  }
+// Keep old Contact links working, but bring every visitor to the single Get involved inquiry page.
+router.get('/contact', (req, res) => {
+  const type = typeof req.query.type === 'string' && /^[a-z0-9_-]+$/.test(req.query.type)
+    ? `?type=${encodeURIComponent(req.query.type)}`
+    : '';
+  return res.redirect(302, `/get-involved${type}#inquiry`);
 });
 
 // Order matters: rate limit first (cheapest refusal), CSRF is checked app-wide, then the honeypot drops bot posts.
@@ -189,12 +213,12 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
     lookups = await loadInquiryLookups();
   } catch (err) {
     if (!isDbDown(err)) return next(err);
-    return res.status(503).render('public/contact', contactView(EMPTY_LOOKUPS, { dbDown: DB_DOWN_MESSAGE }));
+    return res.status(503).render('public/get-involved', getInvolvedView(EMPTY_LOOKUPS, { dbDown: DB_DOWN_MESSAGE }));
   }
 
   const { values, errors } = readInquiry(req.body, lookups);
   if (Object.keys(errors).length) {
-    return res.status(400).render('public/contact', contactView(lookups, { values, errors }));
+    return res.status(400).render('public/get-involved', getInvolvedView(lookups, { values, errors }));
   }
 
   // The sender's IP is stored only as a keyed hash: enough to spot repeat spam without keeping the address.
@@ -230,7 +254,7 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
     });
   } catch (err) {
     if (!isDbDown(err)) return next(err);
-    return res.status(503).render('public/contact', contactView(EMPTY_LOOKUPS, { dbDown: 'The database is not connected, so your message was not saved. Please try again later.' }));
+    return res.status(503).render('public/get-involved', getInvolvedView(EMPTY_LOOKUPS, { dbDown: 'The database is not connected, so your message was not saved. Please try again later.' }));
   }
 
   // Who answers this kind of inquiry.
@@ -261,7 +285,7 @@ router.post('/contact', inquiryLimiter, honeypot('website'), async (req, res, ne
 
 router.get('/contact/thanks', (req, res) => {
   const thanks = req.session.inquiryThanks;
-  if (!thanks) return res.redirect('/contact');
+  if (!thanks) return res.redirect('/get-involved#inquiry');
   delete req.session.inquiryThanks;
   return res.render('public/thanks', { title: 'Message sent', thanks, paths: content.paths });
 });
@@ -293,10 +317,10 @@ router.get('/updates/:slug', async (req, res, next) => {
   }
 });
 
-// Where the money goes
+// Funding and accountability
 // No dollar amounts: SR&C has given no real figures, and sample rows must never be shown as real. No payments happen here.
 router.get('/accountability', (req, res) => {
-  res.render('public/accountability', { title: 'Where the money goes' });
+  res.render('public/accountability', { title: 'Funding and accountability' });
 });
 
 router.get('/privacy', (req, res) => res.render('public/privacy', { title: 'Privacy' }));

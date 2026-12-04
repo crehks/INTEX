@@ -19,7 +19,7 @@
   <div class="wrap about__story-grid">
     <div class="about__community-story">
       <figure class="about__community-photo">
-        <%- include('../partials/photo', { p: communityPhoto, sizes: '(min-width: 48rem) 40vw, 100vw', cls: 'about__community-image' }) %>
+        <%- include('../partials/photo', { p: photos.communityBeach, sizes: '(min-width: 64rem) 48vw, 100vw', cls: 'about__community-image' }) %>
       </figure>
       <div class="about__community">
         <p class="eyebrow">Locally guided support</p>
@@ -27,9 +27,14 @@
       </div>
     </div>
     <div class="about__founders">
-      <h2 class="about__sub">Our founders</h2>
-      <% org.founders.text.forEach((para) => { %><p><%= para %></p><% }) %>
-      <p class="about__legal"><%= org.legal %></p>
+      <figure class="about__founders-photo">
+        <%- include('../partials/photo', { p: photos.foundersTank, sizes: '(min-width: 64rem) 48vw, 100vw', cls: 'about__founders-image' }) %>
+      </figure>
+      <div class="about__founders-copy">
+        <h2 class="about__sub">Our founders</h2>
+        <% org.founders.text.forEach((para) => { %><p><%= para %></p><% }) %>
+        <p class="about__legal"><%= org.legal %></p>
+      </div>
     </div>
   </div>
 </section>
@@ -59,9 +64,12 @@
       <% workSnapshots.forEach((item) => { %>
         <li class="about__snapshot">
           <%- include('../partials/photo', { p: item.photo, sizes: '(min-width: 64rem) 30vw, (min-width: 48rem) 33vw, 100vw', cls: 'about__snapshot-photo' }) %>
-          <p class="about__snapshot-area"><%= item.label %></p>
-          <h3><%= item.title %></h3>
-          <p><%= item.text %></p>
+          <div class="about__snapshot-copy">
+            <p class="about__snapshot-area"><%= item.label %></p>
+            <h3><%= item.title %></h3>
+            <p class="about__snapshot-text"><%= item.text %></p>
+            <a class="button about__snapshot-link" href="/?work=<%= item.workSlug %>#our-work"><%= item.linkText %></a>
+          </div>
         </li>
       <% }) %>
     </ol>
@@ -80,8 +88,8 @@
       </div>
     </div>
     <ul class="partners">
-      <% org.partners.forEach((p) => { %>
-        <li><strong><%= p.name %></strong><span><%= p.role %></span></li>
+      <% partners.forEach((p) => { %>
+        <li><strong><%= p.name %></strong><% if (p.relationship) { %><span><%= p.relationship %></span><% } %></li>
       <% }) %>
     </ul>
   </div>
@@ -101,8 +109,10 @@
     </ul>
     <div class="money__docs">
       <p>SR&amp;C sends monthly reports to donors and Solomon Islands authorities. Contact SR&amp;C to ask about the latest available report.</p>
-      <a class="button button--inverse" href="/get-involved?type=funder#inquiry">Ask for a report</a>
-      <a class="button button--inverse" href="/accountability">Where the money goes</a>
+      <div class="money__docs-actions">
+        <a class="button button--inverse" href="/get-involved?type=funder#inquiry">Ask for a report</a>
+        <a class="button button--inverse" href="/accountability">Funding and accountability</a>
+      </div>
     </div>
   </div>
 </section>

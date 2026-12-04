@@ -195,6 +195,16 @@ Which role may use each tool is defined once in `src/access.js`.
 | `scripts/` | `db-load.js`, `set-dev-passwords.js`, `field-budget.js`, `apply-rds-update.js` |
 | `docs/` | Operations notes and checklists (list below) |
 
+### Homepage project stories
+
+The Home carousel reads only published `story` items linked to an approved field entry, with active story consent and a photo that passes the same photo-consent checks as the public field-photo route. If there are no eligible admin selections, it shows the three newest eligible stories. An admin can select and order up to three stories in **Updates and results**; editors can publish stories but cannot choose the homepage order. The carousel does not autoplay.
+
+For a local visual preview without adding database records, open `/?previewStories=1` in development. These clearly labelled bathroom and water-tank examples are never enabled in production and are not publishable field stories.
+
+Before deploying these features to an existing database, a database owner must run `db/migrations/2026-12-03-home-featured-stories.sql` and `db/migrations/2026-12-03-public-partners.sql`, then re-run `db/app-role.sql`. Do not run `db:load` against a live database. The story migration adds the nullable homepage position and enforces unique positions; it does not create or publish stories. The partner migration seeds the existing public list, with no unconfirmed relationship for the Church.
+
+Admins can add, reorder, and hide partners at **Public partners** in the staff site. Hidden rows are retained for later restoration. Public entries appear as a responsive card grid on About; there is no fixed-length roster.
+
 ## Security model
 
 - Staff go through `requireLogin` (re-reads role and active flag on every request) and `requireRole`. Hiding a menu link is a courtesy; the route check is the security.

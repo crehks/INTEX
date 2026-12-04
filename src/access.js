@@ -12,6 +12,8 @@ const ACCESS = Object.freeze({
   crmExport: 'admin',           // CSV export [brief: admins only]
   content: 'editor',            // edit pages, results, business profiles, stories; publish drafts [brief: editor or admin]
   contentDelete: 'admin',       // permanently delete an ARCHIVED update or result (editors can archive and restore)
+  homeStoryFeature: 'admin',     // choose and order homepage stories
+  partnerManagement: 'admin',    // manage the public partner list
   photosConsent: 'editor',      // record consent, withdraw an item from the public site
   universityScoring: 'editor',  // score university project applications against the rubric
   aiDrafts: 'editor',           // review/approve AI reply and donor-update drafts before sending

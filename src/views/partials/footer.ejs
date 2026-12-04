@@ -1,5 +1,5 @@
-<%# Brand and one contact action, plus a quiet row of utility links (same built flags as the header) and the staff sign-in. %>
-<% const footerLinks = navItems.filter((item) => item.built && !item.isAction); %>
+<%# Brand and one contact action, plus useful footer destinations that are not already in the sticky header. %>
+<% const footerLinks = navItems.filter((item) => item.built && !item.isAction && item.href !== '/' && item.href !== '/about' && item.href !== '/contact'); %>
 <footer class="site-footer">
   <div class="wrap site-footer__grid">
     <div class="site-footer__brand">
@@ -10,7 +10,7 @@
       <p class="site-footer__motto"><%= org.motto %>.</p>
       <p class="site-footer__legal"><%= org.legal %></p>
     </div>
-    <a class="button button--light site-footer__button" href="/contact">Contact SR&amp;C</a>
+    <a class="button button--light site-footer__button" href="/get-involved#inquiry">Contact SR&amp;C</a>
     <nav class="site-footer__links-wrap" aria-label="Footer">
       <ul class="site-footer__links">
         <% footerLinks.forEach((item) => { %>
