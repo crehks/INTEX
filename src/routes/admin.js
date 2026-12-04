@@ -1027,7 +1027,7 @@ router.post('/admin/updates/:id/home-feature', requireRole(ACCESS.homeStoryFeatu
     }
     await queries.withTransaction(async (client) => {
       await queries.runOn(client, 'app-content-home-feature-lock');
-      const [state] = await queries.runOn(client, 'app-content-home-feature-state', [req.item.content_id, order || null]);
+      const { rows: [state] } = await queries.runOn(client, 'app-content-home-feature-state', [req.item.content_id, order || null]);
       if (!state) throw new Error('Story is no longer available for homepage selection.');
       if (order !== '' && state.target_content_id) {
         await queries.runOn(client, 'app-content-home-feature-clear', [req.item.content_id]);
