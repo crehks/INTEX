@@ -1,6 +1,25 @@
 # SR&C site: operations notes
 
-Planned files, written in later steps: `admin-guide.md` (KR2: publish, approve, export without developer help), `runbook.md` (deploy, environment properties, backup and restore), `handoff.md`.
+Technical notes for whoever maintains the site. Day-to-day staff instructions are in the SR&C Admin Guide; step-by-step operations (deploy, environment properties, backup and restore) are in docs/runbook.md.
+
+## System overview
+
+**What it is:** one Node.js / Express app (EJS pages) that serves three things: the public site, the staff admin site (`/admin`), and the offline field app (`/field`, an installable web app). Data lives in one PostgreSQL database.
+
+**Where it runs (AWS, Sydney ap-southeast-2):**
+- Elastic Beanstalk environment `src-website`: Node on Amazon Linux 2023, 1 to 2 `t3.micro` instances behind an HTTPS load balancer (ACM certificate).
+- Amazon RDS PostgreSQL (`db.t4g.small`) in private subnets, with 7-day automated backups.
+- Database login stored in Secrets Manager (`srcwebsite/prod/db-credentials`) and passed to the app as `DB_CREDENTIALS`.
+- Security groups chained so only the load balancer reaches the app and only the app reaches the database.
+
+**How data moves:**
+- **Inquiry:** public form → `inquiry` and `contact` → staff triage (AI suggests, a person decides) → reply logged → Lite CRM account.
+- **Field entry:** phone saves offline → `POST /field/api/sync` when there is signal → Review queue → approved entries feed the public results.
+- **Updates and stories:** drafts in the admin site → Publish makes one version live; every version is kept.
+
+**Where the code is:** routes in `src/routes/`, pages in `src/views/`, SQL in `src/db/queries/`, role rules in `src/access.js`, field app scripts in `public/js/field-*.js`.
+
+**Changing or extending it:** a new page = a route plus a view; a new query that touches a new table or column needs a grant in `db/app-role.sql` and the table below; bump `VERSION` in `public/field/sw.js` when a cached field file changes.
 
 ## Signing in locally without a database
 
