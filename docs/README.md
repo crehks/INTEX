@@ -20,6 +20,7 @@ Technical notes for whoever maintains the site. Day-to-day staff instructions ar
 **Where the code is:** routes in `src/routes/`, pages in `src/views/`, SQL in `src/db/queries/`, role rules in `src/access.js`, field app scripts in `public/js/field-*.js`.
 
 **Changing or extending it:** a new page = a route plus a view; a new query that touches a new table or column needs a grant in `db/app-role.sql` and the table below; bump `VERSION` in `public/field/sw.js` when a cached field file changes.
+Further operations docs (admin guide, runbook) are not written; deployment notes are in the INTEX `DEPLOY_TODO.md`.
 
 ## Signing in locally without a database
 
