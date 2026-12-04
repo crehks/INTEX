@@ -28,7 +28,7 @@ Step-by-step for the three local-only test accounts (`test.admin`, `test.editor`
 ## Checking application health
 
 | Endpoint | Checks | Use it for | Responses |
-|---|---|---|---|
+| Dec 3, 2026 | [teammate's name] | Manual snapshot, restored to a new instance | Restore succeeded |
 | `GET /health` | The Node process is up. No database call. | The **ALB target group health check** (path `/health`, HTTP, expect 200). | `200 {"status":"ok"}` |
 | `GET /health/deep` | The process **and** a `SELECT 1` on the database. | People and monitoring: "is the site able to read data?" | `200 {"status":"ok"}` or `503 {"status":"error"}` |
 
